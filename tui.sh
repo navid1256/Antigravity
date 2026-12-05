@@ -1,9 +1,9 @@
 #!/bin/sh
-# AI Unlocker — терминальный режим одной командой (Linux x86-64):
+# AI Unlocker — terminal mode in one command (Linux x86-64):
 #
 #   curl -fsSL https://raw.githubusercontent.com/confeden/Antigravity/main/tui.sh | sh
 #
-# Устанавливает последний релиз в профиль пользователя и открывает TUI.
+# Installs the latest release in the user's profile and opens the TUI.
 set -eu
 
 REPO="confeden/Antigravity"
@@ -14,7 +14,7 @@ UPDATED=
 case "$(uname -m)" in
     x86_64 | amd64) ;;
     *)
-        echo "AI Unlocker собран только для x86-64, а здесь $(uname -m)." >&2
+        echo "AI Unlocker is built only for x86-64; this system is $(uname -m)." >&2
         exit 1
         ;;
 esac
@@ -30,9 +30,9 @@ VER="${TAG#[vV]}"
 case "$VER" in
     "" | *[!0-9._]*)
         if [ -x "$BIN" ]; then
-            echo "GitHub не ответил — запускаю уже скачанную версию." >&2
+            echo "GitHub did not respond — starting the previously downloaded version." >&2
         else
-            echo "Не удалось узнать последнюю версию на github.com/$REPO." >&2
+            echo "Could not find the latest version on github.com/$REPO." >&2
             exit 1
         fi
         ;;
@@ -48,7 +48,7 @@ case "$VER" in
             }
             exit 1
         }'; then
-            echo "Устанавливаю AI Unlocker $VER…" >&2
+            echo "Installing AI Unlocker $VER…" >&2
             TMP=$(mktemp -d)
             trap 'rm -rf "$TMP"' EXIT
             # The tag spells a fourth number with a dot (v2.24.0.1), the asset with
@@ -62,7 +62,7 @@ case "$VER" in
                 fi
             done
             if [ -z "$NAME" ]; then
-                echo "В релизе $TAG нет сборки для Linux." >&2
+                echo "Release $TAG has no build for Linux." >&2
                 exit 1
             fi
             curl -fsSL "https://github.com/$REPO/releases/download/$TAG/AG_${NAME}_linux.tar.gz" -o "$TMP/setup.tar.gz"

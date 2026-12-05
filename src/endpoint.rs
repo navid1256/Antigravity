@@ -94,7 +94,7 @@ pub fn ide_settings_path(install: &Path) -> Option<PathBuf> {
 #[allow(dead_code)]
 fn upsert_key(text: &str, key: &str, value: &str) -> Result<String, String> {
     let existing = Regex::new(&format!(r#""{}"\s*:\s*"[^"]*""#, regex::escape(key)))
-        .map_err(|_| "неверный шаблон настройки".to_string())?;
+        .map_err(|_| "invalid settings template".to_string())?;
     let entry = format!("\"{}\": \"{}\"", key, value);
 
     if existing.is_match(text) {
@@ -106,7 +106,7 @@ fn upsert_key(text: &str, key: &str, value: &str) -> Result<String, String> {
 
     let cut = text
         .rfind('}')
-        .ok_or_else(|| "settings.json без закрывающей скобки".to_string())?;
+        .ok_or_else(|| "settings.json missing closing brace".to_string())?;
     let head = text[..cut].trim_end();
     let mut out = String::with_capacity(text.len() + entry.len() + 8);
     out.push_str(head);
@@ -128,12 +128,12 @@ fn remove_key(text: &str, key: &str) -> Result<String, String> {
     // As a later entry it carries a comma in front of it; as the only or first
     // entry, the comma (if any) follows.
     let trailing = Regex::new(&format!(r#",\s*"{}"\s*:\s*"[^"]*""#, escaped))
-        .map_err(|_| "неверный шаблон настройки".to_string())?;
+        .map_err(|_| "invalid settings template".to_string())?;
     if trailing.is_match(text) {
         return Ok(trailing.replace(text, "").into_owned());
     }
     let alone = Regex::new(&format!(r#""{}"\s*:\s*"[^"]*"\s*,?\s*"#, escaped))
-        .map_err(|_| "неверный шаблон настройки".to_string())?;
+        .map_err(|_| "invalid settings template".to_string())?;
     Ok(alone.replace(text, "").into_owned())
 }
 
@@ -163,7 +163,7 @@ pub fn remove_ide(install: &Path) -> Result<(), String> {
         return Ok(());
     }
     let updated = remove_key(&text, IDE_SETTING)?;
-    fs::write(&path, updated).map_err(|e| format!("не записать {}: {}", path.display(), e))
+    fs::write(&path, updated).map_err(|e| format!("could not write {}: {}", path.display(), e))
 }
 
 /// Removes the variable, but only when it still holds the value we wrote: a
@@ -176,7 +176,7 @@ pub fn remove_cli() -> Result<(), String> {
         "[Environment]::SetEnvironmentVariable('{}',$null,'User')",
         CLI_ENV_VAR
     );
-    powershell(&script).ok_or_else(|| "не удалось удалить переменную среды".to_string())?;
+    powershell(&script).ok_or_else(|| "could not remove the environment variable".to_string())?;
     Ok(())
 }
 
@@ -381,9 +381,9 @@ pub fn apply_proxy(url: &str, _ca_path: &str) -> Result<Outcome, String> {
     use std::process::Command;
     let path = environment_d_path()?;
     let body = format!(
-        "# Antigravity Unlocker — гейт-хосты через локальный прокси. Переменную\n\
-         # читает только пропатченный language server. Удалите файл, чтобы\n\
-         # отключить.\n\
+        "# Antigravity Unlocker — gate hosts through the local proxy. Variable\n\
+         # is read only by the patched language server. Delete the file to\n\
+         # turn it off.\n\
          {k}={u}\n",
         k = PROXY_ENV_VAR,
         u = url,
@@ -400,9 +400,9 @@ pub fn apply_proxy(url: &str, _ca_path: &str) -> Result<Outcome, String> {
     }
     if !already {
         if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|e| format!("не создать {}: {}", dir.display(), e))?;
+            fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {}", dir.display(), e))?;
         }
-        fs::write(&path, &body).map_err(|e| format!("не записать {}: {}", path.display(), e))?;
+        fs::write(&path, &body).map_err(|e| format!("could not write {}: {}", path.display(), e))?;
     }
     // Immediate effect for newly-launched apps in this session (best-effort).
     Command::new("systemctl")
@@ -507,7 +507,7 @@ fn remove_shell_hooks() {
 fn environment_d_path() -> Result<PathBuf, String> {
     let base = match std::env::var("XDG_CONFIG_HOME") {
         Ok(x) if !x.is_empty() => PathBuf::from(x),
-        _ => PathBuf::from(std::env::var("HOME").map_err(|_| "HOME не задан".to_string())?)
+        _ => PathBuf::from(std::env::var("HOME").map_err(|_| "HOME is not set".to_string())?)
             .join(".config"),
     };
     Ok(base.join("environment.d").join("ag-unlocker.conf"))
@@ -521,7 +521,7 @@ pub fn remove_proxy(url: &str, ca_path: &str) -> Result<(), String> {
     // first failure. A half-removed proxy is worse than either state: the value
     // left behind names a loopback port whose listener the revert has just
     // deleted, so every program that honours it loses the network. That was
-    // reported from a real machine as "не работает выход в интернет".
+    // reported from a real machine as "internet access is unavailable".
     let mut trouble: Vec<String> = Vec::new();
 
     // Unconditional, unlike everything else here: `PROXY_ENV_VAR` is a name only
@@ -612,7 +612,7 @@ fn session_manager_proxy(ours: &str) -> Option<ForeignProxy> {
             if !is_ours_on_any_port(&value, ours) {
                 return Some(ForeignProxy {
                     value,
-                    found_in: format!("{} в launchctl (окружение приложений)", name),
+                    found_in: format!("{} in launchctl (GUI application environment)", name),
                 });
             }
         }
@@ -663,7 +663,7 @@ pub fn foreign_proxy(ours: &str) -> Option<ForeignProxy> {
             if !is_ours_on_any_port(&value, ours) {
                 return Some(ForeignProxy {
                     value,
-                    found_in: format!("переменная среды {} ({})", LEGACY_PROXY_ENV_VAR, scope),
+                    found_in: format!("environment variable {} ({})", LEGACY_PROXY_ENV_VAR, scope),
                 });
             }
         }
@@ -691,7 +691,7 @@ pub fn foreign_proxy(ours: &str) -> Option<ForeignProxy> {
             if !value.is_empty() && !is_ours_on_any_port(&value, ours) {
                 return Some(ForeignProxy {
                     value,
-                    found_in: format!("переменная среды {}", name),
+                    found_in: format!("environment variable {}", name),
                 });
             }
         }
@@ -725,7 +725,7 @@ fn session_manager_proxy(ours: &str) -> Option<ForeignProxy> {
         if !value.is_empty() && !is_ours_on_any_port(value, ours) {
             return Some(ForeignProxy {
                 value: value.to_string(),
-                found_in: format!("{} в сессии systemd --user", name),
+                found_in: format!("{} in the session systemd --user", name),
             });
         }
     }
@@ -757,7 +757,7 @@ fn antigravity_proxy_setting(ours: &str) -> Option<ForeignProxy> {
                 return Some(ForeignProxy {
                     value,
                     found_in: format!(
-                        "http.proxy в {}",
+                        "http.proxy in {}",
                         crate::utils::mask_path(&path.to_string_lossy())
                     ),
                 });
@@ -931,7 +931,7 @@ fn set_env(name: &str, value: Option<&str>) -> Result<(), String> {
         "[Environment]::SetEnvironmentVariable('{}',{},'User')",
         name, literal
     );
-    powershell(&script).ok_or_else(|| format!("не удалось записать {}", name))?;
+    powershell(&script).ok_or_else(|| format!("could not write {}", name))?;
     Ok(())
 }
 
@@ -946,7 +946,7 @@ fn set_env(name: &str, value: Option<&str>) -> Result<(), String> {
     match value {
         None => Ok(()),
         Some(_) => Err(format!(
-            "{} на Linux пока не задаётся (нужен свой прокси-слой порта)",
+            "{} is not set on Linux yet (requires a separate local proxy layer)",
             name
         )),
     }

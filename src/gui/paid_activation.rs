@@ -20,9 +20,9 @@ fn storefront_url_with_code(code: &str) -> String {
 
 fn registration_note(open_store: bool) -> &'static str {
     if open_store {
-        "Витрина открыта в браузере."
+        "The Store was opened in your browser."
     } else {
-        "Устройство зарегистрировано."
+        "Device registered."
     }
 }
 
@@ -180,18 +180,18 @@ impl PaidActivation {
     pub(super) fn progress_message(&self) -> Option<&str> {
         if let Some((action, _)) = &self.pending {
             match action {
-                Action::Register => return Some("Открываем Витрину…"),
-                Action::ConnectPin => return Some("Подключаем устройство к лицензии…"),
-                Action::Inspect => return Some("Проверяем открытые IDE…"),
+                Action::Register => return Some("Opening the Store…"),
+                Action::ConnectPin => return Some("Connecting the device to the license…"),
+                Action::Inspect => return Some("Checking open IDEs…"),
                 Action::Apply => {
                     let enabling = self
                         .pending_transition
                         .as_ref()
                         .is_none_or(|t| t.enable_mode);
                     return Some(if enabling {
-                        "Применяем маршрутизацию PAID…"
+                        "Applying PAID routing…"
                     } else {
-                        "Отключаем маршрутизацию PAID…"
+                        "Disabling PAID routing…"
                     });
                 }
                 Action::Check => {}
@@ -283,16 +283,16 @@ impl PaidActivation {
                     Action::Apply => crate::paid_windows::transition_apps(&apply_apps)
                         .map(|()| ResultValue::Applied),
                     Action::Register => device
-                        .ok_or("Сначала получите код устройства".to_string())
+                        .ok_or("Get a device code first".to_string())
                         .and_then(|device| device.register().map(|()| ResultValue::Registered)),
                     Action::ConnectPin => match (device, pin) {
                         (Some(device), Some(pin)) => device
                             .connect_with_pin(&pin)
                             .map(|license| ResultValue::Connected(device, license)),
-                        _ => Err("Не удалось подготовить подключение".into()),
+                        _ => Err("Could not prepare the connection".into()),
                     },
                     Action::Check => device
-                        .ok_or("Сначала получите код устройства".to_string())
+                        .ok_or("Get a device code first".to_string())
                         .and_then(|device| device.check().map(ResultValue::License)),
                 };
                 let _ = tx.send(result);
@@ -312,7 +312,7 @@ impl PaidActivation {
             let action = *action;
             let result = match rx.try_recv() {
                 Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => Err("Операция прервалась".into()),
+                Err(TryRecvError::Disconnected) => Err("Operation was interrupted".into()),
                 Ok(result) => result,
             };
             self.pending = None;
@@ -369,7 +369,7 @@ impl PaidActivation {
                     self.awaiting_issue_until = None;
                     self.next_check = Some(now + self.status_check_interval());
                     self.pin_input.clear();
-                    self.pin_note = Some((false, "Устройство подключено к лицензии PAID.".into()));
+                    self.pin_note = Some((false, "Device connected to the PAID license.".into()));
                     self.note = None;
                 }
                 Ok(ResultValue::Inspected(running)) => {
@@ -394,14 +394,14 @@ impl PaidActivation {
                     self.last_check = Some(now);
                     self.next_check = Some(now + self.status_check_interval());
                     crate::dns_forwarder::log_proxy(&format!(
-                        "Проверка срока лицензии PAID не удалась: {error}"
+                        "Could not check the PAID license expiration: {error}"
                     ));
                     crate::portable_log::write(
                         "paid-ui",
-                        &format!("Проверка срока лицензии PAID не удалась: {error}"),
+                        &format!("Could not check the PAID license expiration: {error}"),
                     );
                     self.pending_logs
-                        .push(format!("Проверка срока лицензии PAID: {error}"));
+                        .push(format!("PAID license expiration check: {error}"));
                 }
                 Err(error) => {
                     if matches!(action, Action::Register) {
@@ -459,7 +459,7 @@ impl PaidActivation {
         ui.horizontal_wrapped(|ui| {
             if selected {
                 if ui
-                    .add_enabled(idle, egui::Button::new("Отключить PAID"))
+                    .add_enabled(idle, egui::Button::new("Disable PAID"))
                     .clicked()
                 {
                     self.request_apps(Vec::new(), ui.ctx());
@@ -469,27 +469,27 @@ impl PaidActivation {
                     .add_enabled(
                         idle,
                         egui::Button::new(
-                            egui::RichText::new("Включить PAID").color(egui::Color32::WHITE),
+                            egui::RichText::new("Enable PAID").color(egui::Color32::WHITE),
                         )
                         .fill(egui::Color32::from_rgb(28, 106, 63)),
                     )
                     .clicked()
             {
                 if found_paid_apps.is_empty() {
-                    self.note = Some("Поддерживаемые IDE для PAID не найдены.".into());
+                    self.note = Some("No supported IDEs for PAID were found.".into());
                 } else {
                     self.request_apps(found_paid_apps.to_vec(), ui.ctx());
                 }
             } else if !self.license.eligible
                 && self.license.reason.is_none()
                 && ui
-                    .add_enabled(idle, egui::Button::new("Авторизовать устройство"))
+                    .add_enabled(idle, egui::Button::new("Authorize device"))
                     .clicked()
             {
                 self.open_storefront(ui.ctx());
             }
             if ui
-                .add_enabled(idle, egui::Button::new("Открыть Витрину"))
+                .add_enabled(idle, egui::Button::new("Open Store"))
                 .clicked()
             {
                 self.open_storefront(ui.ctx());
@@ -511,7 +511,7 @@ impl PaidActivation {
                 submitted = true;
             }
             if ui
-                .add_enabled(idle, egui::Button::new("Подключить"))
+                .add_enabled(idle, egui::Button::new("Connect"))
                 .clicked()
             {
                 submitted = true;
@@ -524,7 +524,7 @@ impl PaidActivation {
         if matches!(self.pending, Some((Action::ConnectPin, _))) {
             ui.add_space(4.0);
             ui.label(
-                egui::RichText::new("Подключаем устройство к лицензии…")
+                egui::RichText::new("Connecting the device to the license…")
                     .size(12.5)
                     .color(colors.muted),
             );
@@ -547,36 +547,36 @@ impl PaidActivation {
         let dialog = egui::Modal::new(egui::Id::new("paid-routing-confirmation")).show(ctx, |ui| {
             ui.set_max_width(430.0);
             ui.heading(if enable_mode {
-                "Активировать лицензию PAID"
+                "Activate PAID license"
             } else {
-                "Отключить маршрутизацию PAID"
+                "Disable PAID routing"
             });
             ui.label(if enable_mode {
-                "Рекомендуется вручную закрыть следующие программы перед активацией:"
+                "We recommend closing the following applications before activation:"
             } else if names.contains(&PaidApp::ClaudeDesktop.label()) {
-                "Перед отключением PAID выйдите из Claude Desktop через значок в трее."
+                "Before disabling PAID, quit Claude Desktop from its system tray icon."
             } else {
-                "Следующие IDE перестанут использовать серверы PAID. Закрывать их не нужно."
+                "The following IDEs will stop using PAID servers. You do not need to close them."
             });
             for name in names {
                 ui.label(*name);
             }
             if enable_mode {
                 ui.label(if names.contains(&PaidApp::ClaudeDesktop.label()) {
-                    "Выйдите из Claude через трей и снова откройте его из меню «Пуск»."
+                    "Quit Claude from the system tray, then reopen it from the Start menu."
                 } else {
-                    "Если IDE останется открытой, запустите её заново, чтобы применить настройки."
+                    "If the IDE remains open, restart it to apply the settings."
                 });
             }
             ui.horizontal(|ui| {
                 (
                     ui.button(if enable_mode {
-                        "Продолжить активацию"
+                        "Continue activation"
                     } else {
-                        "Отключить PAID"
+                        "Disable PAID"
                     })
                     .clicked(),
-                    ui.button("Отмена").clicked(),
+                    ui.button("Cancel").clicked(),
                 )
             })
             .inner
@@ -617,8 +617,8 @@ mod tests {
         activation.tick(&ctx);
         let note = activation.status_message().unwrap_or_default();
         assert!(!note.contains(code), "note must not show device code: {note}");
-        assert_eq!(note, "Устройство зарегистрировано.");
-        assert_eq!(registration_note(true), "Витрина открыта в браузере.");
+        assert_eq!(note, "Device registered.");
+        assert_eq!(registration_note(true), "The Store was opened in your browser.");
         assert!(!registration_note(true).contains(code));
     }
 }

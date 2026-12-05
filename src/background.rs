@@ -449,7 +449,7 @@ mod windows_impl {
                   -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew \
                   -ExecutionTimeLimit ([TimeSpan]::Zero) \
                   -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); \
-             $d='AI Unlocker: локальный DNS-релей'; \
+             $d='AI Unlocker: local DNS relay'; \
              {principal} \
              Register-ScheduledTask -TaskName '{task}' -Action $a -Trigger $t -Settings $s \
                   -Principal $p -Description $d -Force -ErrorAction Stop | Out-Null; \
@@ -458,11 +458,11 @@ mod windows_impl {
             flag = FORWARDER_FLAG,
             task = TASK_NAME
         );
-        let out = powershell(&cmd).ok_or_else(|| "не удалось запустить PowerShell".to_string())?;
+        let out = powershell(&cmd).ok_or_else(|| "could not start PowerShell".to_string())?;
         if out.status.success() {
             Ok(())
         } else {
-            Err(output_error_text(&out, "не удалось зарегистрировать задачу"))
+            Err(output_error_text(&out, "could not register the task"))
         }
     }
 
@@ -470,11 +470,11 @@ mod windows_impl {
         let mut run = Command::new("schtasks");
         run.args(["/Run", "/TN", task_name]);
         let ran = bounded_output(no_window(&mut run), HELPER_LIMIT)
-            .ok_or_else(|| "schtasks /Run не ответил".to_string())?;
+            .ok_or_else(|| "schtasks /Run did not respond".to_string())?;
         if ran.status.success() {
             Ok(())
         } else {
-            Err(output_error_text(&ran, "schtasks /Run завершился с ошибкой"))
+            Err(output_error_text(&ran, "schtasks /Run failed"))
         }
     }
 
@@ -486,11 +486,11 @@ mod windows_impl {
         let mut del = Command::new("schtasks");
         del.args(["/Delete", "/TN", task_name, "/F"]);
         let out = bounded_output(no_window(&mut del), HELPER_LIMIT)
-            .ok_or_else(|| "schtasks /Delete не ответил".to_string())?;
+            .ok_or_else(|| "schtasks /Delete did not respond".to_string())?;
         if out.status.success() {
             Ok(())
         } else {
-            Err(output_error_text(&out, "schtasks /Delete завершился с ошибкой"))
+            Err(output_error_text(&out, "schtasks /Delete failed"))
         }
     }
 
@@ -503,7 +503,7 @@ mod windows_impl {
         let xml_path = env::temp_dir().join(format!("ag_task_{}.xml", std::process::id()));
         let xml = render_schtasks_xml(dst, flag, description, current_user_id().as_deref());
         fs::write(&xml_path, encode_utf16_le_bom(&xml))
-            .map_err(|e| format!("не записать XML задачи: {e}"))?;
+            .map_err(|e| format!("could not write task XML: {e}"))?;
         let mut create = Command::new("schtasks");
         create.args(["/Create", "/TN", task_name, "/XML"]);
         create.arg(&xml_path);
@@ -511,10 +511,10 @@ mod windows_impl {
         let created = bounded_output(no_window(&mut create), HELPER_LIMIT);
         fs::remove_file(&xml_path).ok();
         let Some(out) = created else {
-            return Err("schtasks /Create не ответил".to_string());
+            return Err("schtasks /Create did not respond".to_string());
         };
         if !out.status.success() {
-            return Err(output_error_text(&out, "schtasks /Create завершился с ошибкой"));
+            return Err(output_error_text(&out, "schtasks /Create failed"));
         }
         schtasks_run(task_name)
     }
@@ -535,9 +535,9 @@ mod windows_impl {
             "/F",
         ]);
         let out = bounded_output(no_window(&mut create), HELPER_LIMIT)
-            .ok_or_else(|| "schtasks /Create не ответил".to_string())?;
+            .ok_or_else(|| "schtasks /Create did not respond".to_string())?;
         if !out.status.success() {
-            return Err(output_error_text(&out, "schtasks /Create завершился с ошибкой"));
+            return Err(output_error_text(&out, "schtasks /Create failed"));
         }
         schtasks_run(task_name)
     }
@@ -644,7 +644,7 @@ mod windows_impl {
         let name_w = wide_nul(value_name);
         let data_w = wide_nul(command);
         let byte_len = u32::try_from(data_w.len() * std::mem::size_of::<u16>())
-            .map_err(|_| "команда автозагрузки слишком длинная".to_string())?;
+            .map_err(|_| "startup command is too long".to_string())?;
         let mut hkey: *mut c_void = std::ptr::null_mut();
         let rc = unsafe {
             RegCreateKeyExW(
@@ -660,7 +660,7 @@ mod windows_impl {
             )
         };
         if rc != 0 || hkey.is_null() {
-            return Err(format!("не открыть HKCU\\{subkey} (код {rc})"));
+            return Err(format!("could not open HKCU\\{subkey} (code {rc})"));
         }
         let _guard = RegKeyHandle(hkey);
         let rc = unsafe {
@@ -674,7 +674,7 @@ mod windows_impl {
             )
         };
         if rc != 0 {
-            return Err(format!("не записать параметр '{value_name}' в HKCU\\{subkey} (код {rc})"));
+            return Err(format!("could not write value '{value_name}' in HKCU\\{subkey} (code {rc})"));
         }
         Ok(())
     }
@@ -696,12 +696,12 @@ mod windows_impl {
             return Ok(());
         }
         if rc != 0 || hkey.is_null() {
-            return Err(format!("не открыть HKCU\\{subkey} для удаления (код {rc})"));
+            return Err(format!("could not open HKCU\\{subkey} for deletion (code {rc})"));
         }
         let _guard = RegKeyHandle(hkey);
         let rc = unsafe { RegDeleteValueW(hkey, name_w.as_ptr()) };
         if rc != 0 && rc != ERROR_FILE_NOT_FOUND {
-            return Err(format!("не удалить параметр '{value_name}' из HKCU\\{subkey} (код {rc})"));
+            return Err(format!("could not delete value '{value_name}' from HKCU\\{subkey} (code {rc})"));
         }
         Ok(())
     }
@@ -735,7 +735,7 @@ mod windows_impl {
             .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
         cmd.spawn()
             .map(|_| ())
-            .map_err(|e| format!("не запустить процесс напрямую: {e}"))
+            .map_err(|e| format!("could not start the process directly: {e}"))
     }
 
     fn register_via_run_key(value_name: &str, dst: &Path, flag: &str) -> Result<(), String> {
@@ -749,10 +749,10 @@ mod windows_impl {
 
     fn task_result_hint(code: &str) -> &'static str {
         match code.trim().trim_start_matches("0x").trim_start_matches("0X").to_ascii_uppercase().as_str() {
-            "80070002" | "800700E1" => "; файл службы заблокирован или удалён антивирусом",
-            "80070422" => "; отключена служба Планировщика заданий Windows",
+            "80070002" | "800700E1" => "; the service file was blocked or removed by antivirus software",
+            "80070422" => "; the Windows Task Scheduler service is disabled",
             "80070569" | "80070520" | "8007052E" | "8004130F" | "41303" => {
-                "; система запретила запуск задачи для текущей учётной записи"
+                "; the system denied task execution for the current account"
             }
             _ => "",
         }
@@ -768,11 +768,11 @@ mod windows_impl {
     /// what makes autostart survive the user moving or deleting the download; it is
     /// removed again by `disable`.
     pub fn enable() -> Result<(), String> {
-        let src = env::current_exe().map_err(|e| format!("не найден путь к exe: {}", e))?;
+        let src = env::current_exe().map_err(|e| format!("could not find the path to exe: {}", e))?;
         let dir = install_dir();
         let dst = installed_exe();
 
-        fs::create_dir_all(&dir).map_err(|e| format!("не создать {}: {}", dir.display(), e))?;
+        fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {}", dir.display(), e))?;
         // Remove the standalone watchdog task first so it cannot respawn
         // `ag_dns.exe --watchdog` while we stop and verify the relay.
         let _ = remove_watchdog_task();
@@ -790,7 +790,7 @@ mod windows_impl {
         // `HKCU\...\Run` + direct detached launch when Task Scheduler itself rejects
         // task registration (e.g. 0x80070057).
         let s4u_reg = if is_domain_user() {
-            Err("пропущено для доменной учётной записи (S4U не работает офлайн)".to_string())
+            Err("skipped for a domain account (S4U does not work offline)".to_string())
         } else {
             register_task_ps(&dst, false)
         };
@@ -805,7 +805,7 @@ mod windows_impl {
 
         if !dst.exists() {
             return Err(format!(
-                "антивирус удалил файл службы ({}) — добавьте его в исключения",
+                "antivirus software removed the service file ({}) — add it to exclusions",
                 dst.display()
             ));
         }
@@ -822,7 +822,7 @@ mod windows_impl {
 
         if !dst.exists() {
             return Err(format!(
-                "антивирус удалил файл службы ({}) — добавьте его в исключения",
+                "antivirus software removed the service file ({}) — add it to exclusions",
                 dst.display()
             ));
         }
@@ -835,7 +835,7 @@ mod windows_impl {
             TASK_NAME,
             &dst,
             FORWARDER_FLAG,
-            "AI Unlocker: локальный DNS-релей",
+            "AI Unlocker: local DNS relay",
         );
         if xml_res.is_ok() {
             dns_forwarder::record_version();
@@ -848,7 +848,7 @@ mod windows_impl {
 
         if !dst.exists() {
             return Err(format!(
-                "антивирус удалил файл службы ({}) — добавьте его в исключения",
+                "antivirus software removed the service file ({}) — add it to exclusions",
                 dst.display()
             ));
         }
@@ -865,7 +865,7 @@ mod windows_impl {
 
         if !dst.exists() {
             return Err(format!(
-                "антивирус удалил файл службы ({}) — добавьте его в исключения",
+                "antivirus software removed the service file ({}) — add it to exclusions",
                 dst.display()
             ));
         }
@@ -882,27 +882,27 @@ mod windows_impl {
 
         if !dst.exists() {
             return Err(format!(
-                "антивирус удалил файл службы ({}) — добавьте его в исключения",
+                "antivirus software removed the service file ({}) — add it to exclusions",
                 dst.display()
             ));
         }
 
-        let mut error = "ни один способ запуска релея не сработал".to_string();
+        let mut error = "all relay startup methods failed".to_string();
         for (method, result) in [
             ("S4U (PowerShell)", s4u_reg),
             ("Interactive (PowerShell)", interactive_reg),
             ("schtasks /XML", xml_res),
             ("schtasks /Create", cli_res),
-            ("Автозагрузка (HKCU\\Run)", run_key_res),
+            ("Startup (HKCU\\Run)", run_key_res),
         ] {
             let reason = match &result {
-                Ok(()) => "релей не подтвердил запуск, подробности в forwarder.log",
+                Ok(()) => "the relay did not confirm startup; see forwarder.log for details",
                 Err(reason) => reason,
             };
             error.push_str(&format!("\n{method} — {reason}"));
         }
         if let Some(code) = last_task_result() {
-            error.push_str(&format!("\nКод задачи 0x{code}{}", task_result_hint(&code)));
+            error.push_str(&format!("\nTask result 0x{code}{}", task_result_hint(&code)));
         }
         Err(error)
     }
@@ -954,7 +954,7 @@ mod windows_impl {
                 }
             }
         }
-        Err(format!("не скопировать exe: {}", last))
+        Err(format!("could not copy exe: {}", last))
     }
 
     const COPY_TRIES: usize = 6;
@@ -1012,7 +1012,7 @@ mod windows_impl {
     /// Auto-patch is not the 400 bypass. It used to reach for `ensure_running`,
     /// which registered and started the relay, and a running relay is the bypass
     /// (it answers the gate hosts and writes the proxy variable) - so a user who
-    /// switched on only «Автопатч» found «Снять ошибку 400» on as well. With the
+    /// switched on only «Auto-patch» found «Bypass error 400» on as well. With the
     /// relay already wanted it is kept current the usual way; otherwise only the
     /// file is copied, and stamped so the copy does not read as an outdated relay.
     pub fn ensure_installed() -> Result<(), String> {
@@ -1027,9 +1027,9 @@ mod windows_impl {
         if installed_copy_is_current() {
             return Ok(());
         }
-        let src = env::current_exe().map_err(|e| format!("не найден путь к exe: {}", e))?;
+        let src = env::current_exe().map_err(|e| format!("could not find the path to exe: {}", e))?;
         let dir = install_dir();
-        fs::create_dir_all(&dir).map_err(|e| format!("не создать {}: {}", dir.display(), e))?;
+        fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {}", dir.display(), e))?;
         // An older watchdog may be running the copy about to be replaced.
         disable_watchdog();
         stop_process();
@@ -1055,7 +1055,7 @@ mod windows_impl {
         }
         let exe = installed_exe();
         if !exe.exists() {
-            return Err("exe не установлен в %ProgramData%".to_string());
+            return Err("exe is not installed in %ProgramData%".to_string());
         }
         let _ = crate::launch_guard::uninstall();
         let watchdog_logon = if is_domain_user() {
@@ -1071,7 +1071,7 @@ mod windows_impl {
                   -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew \
                   -ExecutionTimeLimit ([TimeSpan]::Zero) \
                   -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); \
-             $d='AI Unlocker: сторож патча'; \
+             $d='AI Unlocker: patch watchdog'; \
              try {{ \
                $p=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value) \
                     -LogonType {logon} -RunLevel Limited; \
@@ -1096,7 +1096,7 @@ mod windows_impl {
             WATCHDOG_TASK_NAME,
             &exe,
             WATCHDOG_FLAG,
-            "AI Unlocker: сторож патча",
+            "AI Unlocker: patch watchdog",
         );
         if xml_res.is_ok() {
             let _ = remove_run_key(WATCHDOG_TASK_NAME);
@@ -1115,8 +1115,8 @@ mod windows_impl {
             return Ok(());
         }
         let ps_err = out.as_ref().map_or_else(
-            || "не удалось запустить PowerShell".to_string(),
-            |o| output_error_text(o, "не удалось зарегистрировать задачу сторожа"),
+            || "could not start PowerShell".to_string(),
+            |o| output_error_text(o, "could not register the watchdog task"),
         );
         Err(format!(
             "{ps_err}; schtasks /XML — {}; schtasks /Create — {}; HKCU\\Run — {}",
@@ -1154,7 +1154,7 @@ mod windows_impl {
         }
         let ps_err = out.as_ref().map_or_else(
             || "watchdog removal timed out".to_string(),
-            |o| output_error_text(o, "не удалось удалить задачу сторожа"),
+            |o| output_error_text(o, "could not remove the watchdog task"),
         );
         match del {
             Err(schtasks_err) => Err(format!("{schtasks_err}; {ps_err}")),
@@ -1205,7 +1205,7 @@ mod windows_impl {
         match fs::remove_file(crate::launch_guard::shortcut_helper()) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("Не удалось удалить помощник запуска Desktop: {e}")),
+            Err(e) => return Err(format!("Could not remove the Desktop launch helper: {e}")),
         }
         fs::remove_file(dns_forwarder::log_path()).ok();
         fs::remove_file(dns_forwarder::version_path()).ok();
@@ -1379,8 +1379,8 @@ mod windows_impl {
 
         #[test]
         fn decode_console_output_handles_utf8_and_oem_bytes() {
-            assert_eq!(decode_console_output("Ошибка 1".as_bytes()), "Ошибка 1");
-            // "Ошибка" in CP866; even on a non-866 OEM codepage this must decode without panicking.
+            assert_eq!(decode_console_output("Error 1".as_bytes()), "Error 1");
+            // "Error" in CP866; even on a non-866 OEM codepage this must decode without panicking.
             let oem = [0x8E, 0xE8, 0xA8, 0xA1, 0xAA, 0xA0];
             let decoded = decode_console_output(&oem);
             assert!(!decoded.is_empty());
@@ -1388,11 +1388,11 @@ mod windows_impl {
 
         #[test]
         fn task_result_hints_classify_common_windows_failures() {
-            assert!(task_result_hint("80070002").contains("антивирус"));
-            assert!(task_result_hint("0x800700e1").contains("антивирус"));
-            assert!(task_result_hint("80070422").contains("Планировщика"));
-            assert!(task_result_hint("80070569").contains("запретила"));
-            assert!(task_result_hint("41303").contains("запретила"));
+            assert!(task_result_hint("80070002").contains("antivirus software"));
+            assert!(task_result_hint("0x800700e1").contains("antivirus software"));
+            assert!(task_result_hint("80070422").contains("Task Scheduler"));
+            assert!(task_result_hint("80070569").contains("denied"));
+            assert!(task_result_hint("41303").contains("denied"));
             assert_eq!(task_result_hint("1"), "");
         }
 
@@ -1528,28 +1528,28 @@ mod unix_impl {
 
         let up = unit_path();
         if let Some(p) = up.parent() {
-            fs::create_dir_all(p).map_err(|e| format!("не создать {}: {}", p.display(), e))?;
+            fs::create_dir_all(p).map_err(|e| format!("could not create {}: {}", p.display(), e))?;
         }
         // The window finds the service's `gate.json` through `log_dir()`, which
         // follows `XDG_DATA_HOME`. The systemd user manager does not always carry
         // the desktop session's value, and a service writing into a different
-        // directory than the window reads leaves the card on «Служба запускается»
+        // directory than the window reads leaves the card on «Service is starting»
         // for good - so the unit is given the directory the window uses.
         let unit = unit_text("AI Unlocker local proxy", PROXY_FLAG);
         // A unit from an older build lacks the data-dir line; running on under
         // it keeps the service writing where the window does not look.
         let unit_changed = fs::read_to_string(&up).map_or(true, |old| old != unit);
-        fs::write(&up, unit).map_err(|e| format!("не записать юнит: {}", e))?;
+        fs::write(&up, unit).map_err(|e| format!("could not write the unit: {}", e))?;
 
         systemctl(&["daemon-reload"]);
         if !systemctl(&["enable", "--now", UNIT_NAME]) {
-            return Err("не удалось запустить systemd-юнит (systemctl --user)".to_string());
+            return Err("could not start the systemd unit (systemctl --user)".to_string());
         }
         // `enable --now` leaves a unit that is already running alone, so a copy
         // just replaced would sit unused until the next login.
         if (replaced || unit_changed) && !systemctl(&["restart", UNIT_NAME]) {
             return Err(
-                "новая версия прокси записана, но служба не перезапустилась (systemctl --user)"
+                "new proxy version written, but the service did not restart (systemctl --user)"
                     .to_string(),
             );
         }
@@ -1589,10 +1589,10 @@ mod unix_impl {
     /// Puts this exe where the units run it from. True when the copy on disk
     /// changed (a unit already running it then has to be restarted).
     fn install_copy() -> Result<bool, String> {
-        let src = std::env::current_exe().map_err(|e| format!("нет пути к exe: {}", e))?;
+        let src = std::env::current_exe().map_err(|e| format!("no path to exe: {}", e))?;
         let dir = install_dir();
         let exe = installed_exe();
-        fs::create_dir_all(&dir).map_err(|e| format!("не создать {}: {}", dir.display(), e))?;
+        fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {}", dir.display(), e))?;
         // Copy self so the unit survives the download folder being moved/removed.
         //
         // Never *over* the installed copy: Linux will not open a file a process
@@ -1607,7 +1607,7 @@ mod unix_impl {
         if replaced {
             use std::os::unix::fs::PermissionsExt;
             let fresh = dir.join(".ag_proxy.new");
-            fs::copy(&src, &fresh).map_err(|e| format!("копия exe: {}", e))?;
+            fs::copy(&src, &fresh).map_err(|e| format!("copy exe: {}", e))?;
             let _ = fs::set_permissions(&fresh, fs::Permissions::from_mode(0o755));
             // A copy of a browser download keeps its quarantine flag, and
             // launchd would then be refused the binary by Gatekeeper.
@@ -1615,7 +1615,7 @@ mod unix_impl {
             crate::macos::strip_quarantine(&fresh);
             fs::rename(&fresh, &exe).map_err(|e| {
                 let _ = fs::remove_file(&fresh);
-                format!("замена exe: {}", e)
+                format!("replace exe: {}", e)
             })?;
         }
         Ok(replaced)
@@ -1649,18 +1649,18 @@ mod unix_impl {
         let replaced = install_copy()?;
         let up = watchdog_unit_path();
         if let Some(p) = up.parent() {
-            fs::create_dir_all(p).map_err(|e| format!("не создать {}: {}", p.display(), e))?;
+            fs::create_dir_all(p).map_err(|e| format!("could not create {}: {}", p.display(), e))?;
         }
         let unit = unit_text("AI Unlocker auto-patch", WATCHDOG_FLAG);
         let unit_changed = fs::read_to_string(&up).map_or(true, |old| old != unit);
-        fs::write(&up, unit).map_err(|e| format!("не записать юнит: {}", e))?;
+        fs::write(&up, unit).map_err(|e| format!("could not write the unit: {}", e))?;
         systemctl(&["daemon-reload"]);
         if !systemctl(&["enable", "--now", WATCHDOG_UNIT_NAME]) {
-            return Err("не удалось запустить systemd-юнит (systemctl --user)".to_string());
+            return Err("could not start the systemd unit (systemctl --user)".to_string());
         }
         if (replaced || unit_changed) && !systemctl(&["restart", WATCHDOG_UNIT_NAME]) {
             return Err(
-                "автопатч записан, но служба не перезапустилась (systemctl --user)".to_string(),
+                "auto-patch written, but the service did not restart (systemctl --user)".to_string(),
             );
         }
         Ok(())
@@ -1746,7 +1746,7 @@ mod unix_impl {
             crate::macos::agent_install(PROXY_LABEL, &agent_text(PROXY_LABEL, PROXY_FLAG))?;
         if replaced && !changed && !crate::macos::agent_restart(PROXY_LABEL) {
             return Err(
-                "новая версия прокси записана, но служба не перезапустилась (launchctl)"
+                "new proxy version was written, but the service did not restart (launchctl)"
                     .to_string(),
             );
         }
@@ -1771,7 +1771,7 @@ mod unix_impl {
             &agent_text(WATCHDOG_LABEL, WATCHDOG_FLAG),
         )?;
         if replaced && !changed && !crate::macos::agent_restart(WATCHDOG_LABEL) {
-            return Err("автопатч записан, но служба не перезапустилась (launchctl)".to_string());
+            return Err("auto-patch was written, but the service did not restart (launchctl)".to_string());
         }
         Ok(())
     }

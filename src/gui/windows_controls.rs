@@ -45,7 +45,7 @@ impl Startup {
         let mut enabled = self.enabled.unwrap_or(false);
         if ui
             .add_enabled_ui(self.enabled.is_some() && self.task.is_none(), |ui| {
-                ui.checkbox(&mut enabled, "Автозапуск оболочки AI Unlocker")
+                ui.checkbox(&mut enabled, "Start AI Unlocker with Windows")
             })
             .inner
             .changed()
@@ -54,7 +54,7 @@ impl Startup {
         }
         if let Some(error) = &self.error {
             ui.label(error);
-            if self.enabled.is_none() && ui.button("Проверить снова").clicked() {
+            if self.enabled.is_none() && ui.button("Check again").clicked() {
                 self.request(ui.ctx(), None);
             }
         }

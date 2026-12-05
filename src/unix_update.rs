@@ -13,7 +13,7 @@ const PLATFORM: &str = "macos";
 #[cfg(not(target_os = "macos"))]
 const PLATFORM: &str = "linux";
 #[cfg(target_os = "macos")]
-const INSTALLER: &str = "Установить.command";
+const INSTALLER: &str = "Install.command";
 #[cfg(not(target_os = "macos"))]
 const INSTALLER: &str = "install.sh";
 #[cfg(target_os = "macos")]
@@ -113,7 +113,7 @@ fn clean_staging(staging: &Path) {
 fn run(command: &mut Command, timeout: Duration) -> Result<(), String> {
     let output = crate::utils::bounded_output(command, timeout).ok_or_else(|| {
         format!(
-            "Команда {:?} не запустилась или не ответила",
+            "Command {:?} failed to start or did not respond",
             command.get_program()
         )
     })?;
@@ -132,8 +132,8 @@ fn run(command: &mut Command, timeout: Duration) -> Result<(), String> {
 
 pub fn prepare(release: &ReleaseInfo) -> Result<PreparedUpdate, String> {
     let (asset, digest, bundle) = installer_asset(release)
-        .ok_or("Для версии нет проверяемого установщика для этой системы")?;
-    let parent = install_parent().ok_or("Не найден каталог установленного AI Unlocker")?;
+        .ok_or("No verifiable installer is available for this system version")?;
+    let parent = install_parent().ok_or("Installed AI Unlocker directory not found")?;
     let staging = update::staging_path_in(&parent)?;
     fs::DirBuilder::new()
         .mode(0o700)
@@ -174,7 +174,7 @@ pub fn prepare(release: &ReleaseInfo) -> Result<PreparedUpdate, String> {
     if !update::valid_package(&archive, asset.size, digest, b"\x1f\x8b")
         .map_err(|error| error.to_string())?
     {
-        return Err("Размер или SHA-256 установщика не совпадает с GitHub Releases".into());
+        return Err("Installer size or SHA-256 does not match GitHub Releases".into());
     }
     run(
         Command::new("tar")
@@ -189,14 +189,14 @@ pub fn prepare(release: &ReleaseInfo) -> Result<PreparedUpdate, String> {
     let payload = prepared.staging.join(&prepared.bundle);
     for name in REQUIRED_PAYLOAD_FILES {
         if !fs::symlink_metadata(payload.join(name)).is_ok_and(|meta| meta.is_file()) {
-            return Err(format!("В установщике отсутствует {name}"));
+            return Err(format!("Installer is missing {name}"));
         }
     }
     let output = crate::utils::bounded_output(
         Command::new(payload.join(PAYLOAD_EXE)).arg("--version"),
         Duration::from_secs(10),
     )
-    .ok_or("Не удалось запустить новую версию. Проверьте архитектуру и права на запуск.")?;
+    .ok_or("Could not start the new version. Check the architecture and execution permissions.")?;
     let text = String::from_utf8_lossy(&output.stdout);
     if !output.status.success()
         || !text.lines().any(|line| {
@@ -204,7 +204,7 @@ pub fn prepare(release: &ReleaseInfo) -> Result<PreparedUpdate, String> {
                 .is_some_and(|version| update::same_version(version, release.display_version()))
         })
     {
-        return Err("Версия программы в установщике не совпадает с тегом GitHub Releases".into());
+        return Err("The installer version does not match the GitHub Releases tag".into());
     }
     Ok(prepared)
 }
@@ -215,7 +215,7 @@ pub fn finish_if_requested() {
     #[cfg(target_os = "macos")]
     if mode.as_deref() == Some("--install-macos-bundle".as_ref()) {
         if let Err(error) = publish_macos_bundle() {
-            eprintln!("Сбой установки AI Unlocker: {error}");
+            eprintln!("AI Unlocker installation failed: {error}");
             std::process::exit(1);
         }
         std::process::exit(0);
@@ -260,7 +260,7 @@ pub fn finish_if_requested() {
     let result = finish(parent, &staging.join(bundle).join(INSTALLER), &exe);
     clean_staging(&staging);
     if let Err(error) = result {
-        crate::utils::message_box("Обновление AI Unlocker", &error);
+        crate::utils::message_box("AI Unlocker update", &error);
         std::process::exit(1);
     }
     std::process::exit(0);
@@ -272,14 +272,14 @@ fn publish_macos_bundle() -> Result<(), Box<dyn std::error::Error>> {
     use std::os::unix::ffi::OsStrExt;
 
     let directory = install_parent()
-        .ok_or("Не найден каталог Applications")?
+        .ok_or("Applications directory not found")?
         .canonicalize()?;
     let new_exe = std::env::current_exe()?.canonicalize()?;
     let staged = new_exe
         .ancestors()
         .nth(3)
-        .ok_or("Не найден подготовленный пакет")?;
-    let workspace = staged.parent().ok_or("Не найден временный каталог")?;
+        .ok_or("Prepared package not found")?;
+    let workspace = staged.parent().ok_or("Temporary directory not found")?;
     if staged.file_name() != Some("AI Unlocker.app".as_ref())
         || workspace.parent() != Some(directory.as_path())
         || !workspace
@@ -287,14 +287,14 @@ fn publish_macos_bundle() -> Result<(), Box<dyn std::error::Error>> {
             .and_then(|name| name.to_str())
             .is_some_and(|name| name.starts_with(".ai-unlocker."))
     {
-        return Err("Неожиданное расположение подготовленного пакета".into());
+        return Err("Prepared package is in an unexpected location".into());
     }
     let installed = directory.join("AI Unlocker.app");
     let mode = match fs::symlink_metadata(&installed) {
         Ok(meta) if meta.is_dir() && installed.join("Contents/MacOS/ag_unlocker").is_file() => {
             libc::RENAME_SWAP
         }
-        Ok(_) => return Err("Путь AI Unlocker.app уже занят".into()),
+        Ok(_) => return Err("AI Unlocker.app path is already in use".into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => libc::RENAME_EXCL,
         Err(error) => return Err(error.into()),
     };
@@ -322,7 +322,7 @@ fn finish(parent: libc::pid_t, installer: &Path, exe: &Path) -> Result<(), Strin
     // process exited, without mistaking a reused PID for the original GUI.
     while unsafe { libc::getppid() } == parent {
         if Instant::now() >= deadline {
-            return Err("AI Unlocker не завершился. Попробуйте обновить его снова.".into());
+            return Err("AI Unlocker did not exit. Try updating it again.".into());
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -341,7 +341,7 @@ fn finish(parent: libc::pid_t, installer: &Path, exe: &Path) -> Result<(), Strin
     }
     let restarted = restart
         .spawn()
-        .map_err(|error| format!("Не удалось перезапустить AI Unlocker: {error}"));
+        .map_err(|error| format!("Could not restart AI Unlocker: {error}"));
     match (installed, restarted) {
         (Ok(()), Ok(_)) => Ok(()),
         (Err(error), Ok(_)) | (Ok(()), Err(error)) => Err(error),

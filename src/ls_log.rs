@@ -15,7 +15,7 @@
 //! when it starts streaming, and a refused turn logs no such line (measured on
 //! the IDE log of 2026-09-12: refusals 14:58–15:00, first `ResponseID` 15:16).
 //! Silence proves nothing - a user who gave up is silent too (G50) - so the
-//! window says "работает" only on this line, and the route table ranks routes by
+//! window says "working" only on this line, and the route table ranks routes by
 //! it (`routes`).
 //!
 //! Tailing, not reading: each pass looks at the lines appended since the last
@@ -992,7 +992,7 @@ fn tail(path: &Path, max: u64) -> Option<String> {
 /// Desktop server prefixes *every* line with `ERROR: logging before
 /// google.Init: `, and the IDE wraps that same text again in its own
 /// `2026-09-12 03:57:46.735 [error] [LS Main stderr] `. Anchoring at byte 0
-/// found a stamp in neither file, so the window would have shown "тихо" while
+/// found a stamp in neither file, so the window would have shown "quiet" while
 /// the user was staring at the error.
 ///
 /// Returns `(month, day, second of day)`; there is no year in it, which is why
@@ -1421,12 +1421,12 @@ API Error: {Reason:UNSUPPORTED_LOCATION}
     #[ignore = "reads the real Antigravity logs on this machine; run with --ignored"]
     fn reads_what_the_client_actually_logged() {
         let logs = candidate_logs();
-        println!("логов: {}, байт: {}", logs.len(), bytes_of(&logs));
+        println!("logs: {}, bytes: {}", logs.len(), bytes_of(&logs));
         for path in &logs {
             println!("  {}", path.display());
         }
         println!(
-            "последняя region-400 за сутки: {:?}",
+            "last region-400 in 24 h: {:?}",
             newest_refusal(&logs, Duration::from_secs(24 * 3600))
         );
     }
@@ -1464,7 +1464,7 @@ API Error: {Reason:UNSUPPORTED_LOCATION}
         assert_eq!(parse_stamp("E0932 15:09:24.1 x"), None, "day 32");
         assert_eq!(parse_stamp("E0901 25:09:24.1 x"), None, "hour 25");
         // A Cyrillic first byte must not panic the slicing.
-        assert_eq!(parse_stamp("Э0901 15:09:24.614939 x"), None);
+        assert_eq!(parse_stamp("\u{42d}0901 15:09:24.614939 x"), None);
     }
 
     /// The header carries no year, so only today and yesterday can be placed -

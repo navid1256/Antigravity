@@ -9,7 +9,7 @@ use crate::patch_binary::RepatchOutcome;
 ///
 /// Why a backup at all (2.11.0_1): `patch_ide` REWRITES the auth function body,
 /// which - unlike the same-length binary rename - cannot be reversed from the
-/// patched bytes alone. Without a pristine copy, "Полный откат" left the IDE's
+/// patched bytes alone. Without a pristine copy, "Full rollback" left the IDE's
 /// `main.js` patched forever (G25). The backup is written once, before the first
 /// edit, and the revert restores from it.
 const JS_BAK: &str = ".ag_backup";
@@ -31,7 +31,7 @@ fn backup_once(target: &Path) {
         return;
     }
     if let Err(e) = fs::copy(target, &bak) {
-        eprintln!("  [WARN] бэкап {} не создан: {}", target.display(), e);
+        eprintln!("  [WARN] backup {} was not created: {}", target.display(), e);
     }
 }
 
@@ -66,11 +66,11 @@ pub(crate) fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
 fn restore_js(target: &Path) -> Result<bool, String> {
     let bak = backup_path(target);
     if bak.exists() {
-        let data = fs::read(&bak).map_err(|e| format!("не прочитать бэкап: {}", e))?;
+        let data = fs::read(&bak).map_err(|e| format!("could not read the backup: {}", e))?;
         let text = String::from_utf8_lossy(&data).into_owned();
         write_atomic(target, &text)
-            .map_err(|e| format!("не записать {}: {}", target.display(), e))?;
-        fs::remove_file(&bak).map_err(|e| format!("не удалить бэкап: {e}"))?;
+            .map_err(|e| format!("could not write {}: {}", target.display(), e))?;
+        fs::remove_file(&bak).map_err(|e| format!("could not remove the backup: {e}"))?;
         return Ok(true);
     }
     let content = fs::read_to_string(target).map_err(|e| format!("{}: {e}", target.display()))?;
@@ -80,7 +80,7 @@ fn restore_js(target: &Path) -> Result<bool, String> {
     }
     if has_marker(&content) {
         return Err(format!(
-            "{}: бэкап отсутствует — для полного отката переустановите Antigravity",
+            "{}: backup is missing — reinstall Antigravity for a full restore",
             target.display()
         ));
     }
@@ -157,7 +157,7 @@ pub fn patch_ide(_inst: &Path, main_js: &Path) -> Result<(), String> {
     }
 
     if detect_stacked_ide(&content) || has_marker(&content) {
-        return Err("Обнаружена старая версия патча. Пожалуйста, выполните чистую переустановку Antigravity IDE перед повторным патчем.".into());
+        return Err("An old patch version was detected. Please perform a clean reinstall of Antigravity IDE before patching again.".into());
     }
 
     obfstr::obfstr! {
@@ -208,7 +208,7 @@ pub fn patch_ide(_inst: &Path, main_js: &Path) -> Result<(), String> {
         write_atomic(main_js, &new_content).map_err(|e| e.to_string())?;
         Ok(())
     } else {
-        Err("Сигнатура не найдена (возможно, установлена другая версия)".to_string())
+        Err("Signature not found (a different version may be installed)".to_string())
     }
 }
 
@@ -234,7 +234,7 @@ pub fn repatch_ide_js(main_js: &Path) -> RepatchOutcome {
         // "Signature not found" and "old patch, reinstall" are both give-up
         // conditions - a human has to act, so surface the app's own error
         // instead of guessing. Anything else is an I/O problem worth retrying.
-        Err(e) if e.contains("Сигнатура") || e.contains("старая версия") => {
+        Err(e) if e.contains("Signature") || e.contains("old patch version") => {
             RepatchOutcome::SignatureMissing
         }
         Err(e) => RepatchOutcome::Failed(e),
@@ -263,9 +263,9 @@ pub fn patch_desktop(_inst: &Path, main_js: &Path) -> Result<bool, String> {
     if is_new_desktop_architecture(&cleaned) {
         if cleaned != content {
             fs::write(main_js, &cleaned).map_err(|e| e.to_string())?;
-            println!("  [INFO] Удалён устаревший JS-патч");
+            println!("  [INFO] Removed the obsolete JS patch");
         }
-        println!("  [INFO] v2.4+ архитектура — JS-патч не требуется (auth в Language Server)");
+        println!("  [INFO] v2.4+ architecture — no JS patch required (auth in Language Server)");
         return Ok(false);
     }
 
@@ -669,7 +669,7 @@ pub fn patch_extension_js(inst: &Path) -> Result<bool, String> {
     });
 
     if new_content == content {
-        return Err("Сигнатура extension.js не найдена (возможно, другая версия)".to_string());
+        return Err("extension.js signature not found (possibly a different version)".to_string());
     }
 
     // Leading fence stays the idempotence check; the trailing marker is the

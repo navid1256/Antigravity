@@ -318,7 +318,7 @@ def _remove(path):
 
 
 def _mb(size):
-    return ("%.1f МБ" if size < 10 * 1048576 else "%.0f МБ") % (size / 1048576)
+    return ("%.1f MB" if size < 10 * 1048576 else "%.0f MB") % (size / 1048576)
 
 
 def _remove_units(profile, units):
@@ -338,7 +338,7 @@ def prune_release_cache(target_dir, report, whole_dir):
     target triple the build did not touch goes too. Returns (bytes freed, bytes
     kept), or a string saying why nothing was deleted."""
     if not report.finished:
-        return "cargo не подтвердил, что сборка завершилась"
+        return "cargo did not confirm that the build finished"
     root = os.path.normcase(os.path.abspath(target_dir))
     profiles = {}
     for profile, units in report.live.items():
@@ -350,10 +350,10 @@ def prune_release_cache(target_dir, report, whole_dir):
             inside = False
         fingerprints = {_unit_hash(e.name) for e in _entries(os.path.join(path, ".fingerprint"))}
         if not inside or not units <= fingerprints:
-            return "раскладка кэша не совпала с тем, что сообщил cargo"
+            return "cache layout did not match the output from cargo"
         profiles[path] = set(units)
     if not profiles:
-        return "cargo не сообщил ни одного модуля"
+        return "cargo did not report any compilation units"
 
     freed = 0
     for profile, live in profiles.items():
@@ -649,9 +649,9 @@ def print_prune(label, target_dir, result, log_list=None):
         _log(f"[i] Кэш {label}-сборки не почищен: {result}. На сборку это не влияет.", log_list)
         return
     freed, kept = result
-    line = f"[INFO] Кэш {label}-сборки: {_mb(kept)} в {target_dir}"
+    line = f"[INFO] The {label} build cache: {_mb(kept)} in {target_dir}"
     if freed:
-        line += f", удалено устаревшего {_mb(freed)}"
+        line += f", removed obsolete files {_mb(freed)}"
     _log(line + ".", log_list)
 
 
@@ -772,8 +772,8 @@ def compress_exe_inplace(exe_path):
     """
     upx = find_upx()
     if not upx:
-        print("[WARNING] UPX не найден (upx в PATH, C:\\Program Files\\upx или рядом со "
-              "скриптом). Сжатие пропущено - будет отгружён несжатый .exe.")
+        print("[WARNING] UPX was not found (upx in PATH, C:\\Program Files\\upx, or next to the "
+              "script). Compression skipped; shipping an uncompressed .exe.")
         return
 
     before = None
@@ -790,18 +790,18 @@ def compress_exe_inplace(exe_path):
             creationflags=BELOW_NORMAL_FLAGS,
         )
     except Exception as e:
-        print(f"[WARNING] Не удалось сжать exe с помощью UPX: {e}")
+        print(f"[WARNING] Could not compress the executable using UPX: {e}")
         return
 
     try:
         after = os.path.getsize(exe_path)
         if before:
-            print(f"[INFO] exe сжат UPX: {before // 1024} КБ -> {after // 1024} КБ "
+            print(f"[INFO] exe compressed with UPX: {before // 1024} KB -> {after // 1024} KB "
                   f"({after / before * 100:.0f}%).")
         else:
-            print(f"[INFO] exe сжат UPX: {after // 1024} КБ.")
+            print(f"[INFO] exe compressed with UPX: {after // 1024} KB.")
     except OSError:
-        print("[INFO] exe сжат UPX.")
+        print("[INFO] exe compressed UPX.")
 
 
 # Linux build is produced by driving a WSL distro that has a Rust toolchain, so a
@@ -1812,9 +1812,9 @@ def main(argv=None):
         # that actually ships.
         token = release_token(cargo_version)
         ledger = record_canary(version, token, out_path)
-        print(f"\n[i] Канарейка релиза: {token}")
-        print(f"    Записано в {ledger}. Проверить любой файл/бинарник:")
-        print(f"    python tools\\canary_check.py <путь>")
+        print(f"\n[i] Release canary: {token}")
+        print(f"    Recorded in {ledger}. Check any file or binary:")
+        print(f"    python tools\\canary_check.py <path>")
 
         # The exe is in release\; only now is it known what the cache must keep.
         print()
@@ -1822,11 +1822,11 @@ def main(argv=None):
 
         removed, freed = prune_old_releases("release", version)
         if removed:
-            print(f"[INFO] release\\: удалены сборки прошлых версий ({removed} шт., {_mb(freed)}).")
+            print(f"[INFO] release\\: removed builds of earlier versions ({removed} total, {_mb(freed)}).")
         freed = prune_dev_cache(target_dir, os.path.join(target_dir, "release"))
         if freed:
-            print(f"[INFO] target\\ (cargo test, rust-analyzer): удалено {_mb(freed)} того, "
-                  f"что не использовалось {DEV_CACHE_KEEP_DAYS} дней.")
+            print(f"[INFO] target\\ (cargo test, rust-analyzer): removed {_mb(freed)} of files, "
+                  f"unused for {DEV_CACHE_KEEP_DAYS} days.")
 
         total_elapsed = time.monotonic() - t_total_start
         parts = []
@@ -1843,10 +1843,10 @@ def main(argv=None):
 
     except subprocess.CalledProcessError as e:
         # No cache is pruned after a failed build: see "Build caches" above.
-        print(f"\n[ОШИБКА] Сборка завершилась с ошибкой: {e}")
+        print(f"\n[ERROR] Build failed: {e}")
         return 1
     except Exception as e:
-        print(f"\n[ОШИБКА] Непредвиденная ошибка сборки: {e}")
+        print(f"\n[ERROR] Unexpected build error: {e}")
         return 1
     finally:
         dns_pool.shutdown(wait=False)

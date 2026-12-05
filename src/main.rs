@@ -412,11 +412,11 @@ pub fn restore_pristine_asar(resources: &Path) -> Result<(), String> {
 
     if app_dir.exists() {
         fs::remove_dir_all(&app_dir)
-            .map_err(|e| format!("не удалось удалить resources\\app: {}", e))?;
+            .map_err(|e| format!("could not delete resources\\app: {}", e))?;
     }
     if asar_bak.exists() && !app_asar.exists() {
         fs::rename(&asar_bak, &app_asar)
-            .map_err(|e| format!("не удалось восстановить app.asar: {}", e))?;
+            .map_err(|e| format!("could not restore app.asar: {}", e))?;
     }
     Ok(())
 }
@@ -476,7 +476,7 @@ pub fn process_install(install: &Path) -> Result<InstallOutcome, String> {
             let _ = fs::remove_dir_all(&app_dir);
         }
         if !extract_asar(&app_asar, &app_dir) {
-            return Err("Ошибка получения доступа к приложению".to_string());
+            return Err("Error accessing the application".to_string());
         }
     }
 
@@ -505,7 +505,7 @@ pub fn process_install(install: &Path) -> Result<InstallOutcome, String> {
         // patched by <= 2.10.x still carries the override, and leaving it would
         // silently keep that machine on the old host. Menu 1 takes it back out.
         if let Err(e) = endpoint::remove_ide(install) {
-            warnings.push(format!("Прежний оверрайд эндпоинта не снят: {}", e));
+            warnings.push(format!("Previous endpoint override was not removed: {}", e));
         }
         return Ok(InstallOutcome {
             label: "Antigravity IDE",
@@ -532,7 +532,7 @@ pub fn process_install(install: &Path) -> Result<InstallOutcome, String> {
         // settings key, and it outlives a reinstall, so taking it back out
         // matters more, not less.
         if let Err(e) = endpoint::remove_cli() {
-            warnings.push(format!("Прежний {} не снят: {}", endpoint::CLI_ENV_VAR, e));
+            warnings.push(format!("Previous {} was not removed: {}", endpoint::CLI_ENV_VAR, e));
         }
         return Ok(InstallOutcome {
             label: install_label(install),
@@ -541,16 +541,16 @@ pub fn process_install(install: &Path) -> Result<InstallOutcome, String> {
         });
     }
 
-    Err("Компоненты приложения не найдены".to_string())
+    Err("Application components were not found".to_string())
 }
 
 fn binary_failure_message(summary: &patch_binary::BinarySummary) -> String {
     if summary.total() == 0 {
-        "Бинарник Language Server / CLI не найден в этой установке".to_string()
+        "Language Server / CLI binary was not found in this installation".to_string()
     } else if let Some(err) = &summary.last_error {
         err.clone()
     } else {
-        "Сигнатура в Language Server не найдена — вероятно, вышла новая версия Antigravity"
+        "Language Server signature was not found — a new version may have been released Antigravity"
             .to_string()
     }
 }
@@ -622,7 +622,7 @@ fn is_gemini_bin(install: &Path) -> bool {
 
 pub fn install_label(install: &Path) -> &'static str {
     if is_gemini_bin(install) && vscode_extension_installed() {
-        "Antigravity для VS Code"
+        "Antigravity for VS Code"
     } else if install.join("agy.exe").is_file() || install.join("agy").is_file() {
         "Antigravity CLI"
     } else if install.join("Antigravity IDE.exe").exists()
@@ -644,7 +644,7 @@ fn main() {
             let result = match env::args().nth(2).as_deref() {
                 Some("on") => paid_windows::start(),
                 Some("off") => paid_windows::disable(),
-                _ => Err("Неизвестный режим маршрутизации PAID".into()),
+                _ => Err("Unknown PAID routing mode".into()),
             };
             if let Err(error) = result {
                 dns_forwarder::log_proxy(&error);
@@ -753,7 +753,7 @@ fn main() {
         // window does, so it is offered instead of a dead end: on Windows in a
         // console of its own, on Linux only when started from a terminal (a
         // double-clicked launcher has none, and gets the message instead).
-        let note = format!("Окно не открылось ({e}) — работаю в терминале.");
+        let note = format!("Could not open the window ({e}) — using terminal mode.");
         #[cfg(target_os = "windows")]
         run_tui(Some(note));
         #[cfg(not(target_os = "windows"))]
@@ -783,7 +783,7 @@ mod tests {
     /// Regression: `%LOCALAPPDATA%` holds an `agy` *directory* (the CLI's folder).
     /// An `exists()` check matched that directory, so the parent-walk in
     /// `resolve_install_root` treated `%LOCALAPPDATA%` itself as an install root and
-    /// menu 1 reported `%LOCALAPPDATA% - Компоненты приложения не найдены`. A
+    /// menu 1 reported `%LOCALAPPDATA% - Application components were not found`. A
     /// launcher/CLI is a *file*, so a directory named `agy` must not qualify.
     #[test]
     fn a_directory_named_agy_does_not_make_its_parent_an_install() {

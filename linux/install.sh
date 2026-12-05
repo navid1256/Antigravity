@@ -10,7 +10,7 @@ APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/ag-unlocker"
 DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 
 if [ -n "${SUDO_USER:-}" ] && [ "$(id -u)" -eq 0 ]; then
-    echo 'Запустите установщик под своим пользователем, без sudo.' >&2
+    echo 'Run the installer as your regular user, without sudo.' >&2
     exit 1
 fi
 
@@ -39,7 +39,7 @@ cat >"$DESKTOP_TMP" <<EOF
 Type=Application
 Version=1.0
 Name=AI Unlocker
-Comment=Разблокировать Antigravity 2.0 / IDE / CLI
+Comment=Unlock Antigravity 2.0 / IDE / CLI
 Exec=bash "$EXEC_PATH"
 $ICON_LINE
 Terminal=false
@@ -63,9 +63,9 @@ if [ "${1:-}" = --update ]; then
 fi
 
 echo
-echo "Готово. «AI Unlocker» добавлен в меню приложений."
-echo "Запускайте его двойным кликом из списка программ (Activities / app grid)."
+echo "Done. «AI Unlocker» has been added to the applications menu."
+echo "Double-click it in the application list (Activities / app grid)."
 echo
 if [ -t 0 ]; then
-    read -r -p "Нажмите Enter для выхода..." _ || true
+    read -r -p "Press Enter to exit..." _ || true
 fi

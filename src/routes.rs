@@ -88,12 +88,12 @@ impl Kind {
     /// (I46).
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Own => "свой прокси",
-            Kind::Group => "прокси из группы",
-            Kind::Exits => "встроенный выход",
-            Kind::Relay => "резервный релей",
-            Kind::Direct => "напрямую",
-            Kind::Vpn => "через ваш VPN",
+            Kind::Own => "custom proxy",
+            Kind::Group => "group proxy",
+            Kind::Exits => "built-in exit",
+            Kind::Relay => "fallback relay",
+            Kind::Direct => "direct",
+            Kind::Vpn => "via your VPN",
         }
     }
 }
@@ -117,15 +117,15 @@ const DEFAULT_ORDER: [Kind; N] = [
 ];
 
 /// Routes taken first whenever usable and not benched, ahead of anything
-/// measured (owner, 2026-10-05: «если активен прокси от моей группы - то все
-/// запросы к моделям должны идти сначала на него … всё так же как с кастомным
-/// прокси»). The group's server first: it is the one the owner runs and
+/// measured (owner, 2026-10-05: «if my group's proxy is active, all
+/// model requests must try it first … the same as with a custom
+/// proxy»). The group's server first: it is the one the owner runs and
 /// vouches for; the user's own proxy right after it.
 const PINNED: [Kind; 2] = [Kind::Group, Kind::Own];
 
 /// The pinned pair in force: whichever of the group code and the user's own
-/// proxy was added later leads (owner, 2026-10-05: «в зависимости от того какой
-/// был добавлен позднее»).
+/// proxy was added later leads (owner, 2026-10-05: «depending on which one
+/// was added later»).
 fn pinned_now() -> [Kind; 2] {
     if crate::settings::own_proxy_first() {
         [Kind::Own, Kind::Group]
@@ -219,7 +219,7 @@ const STUMBLE_FOR: Duration = Duration::from_secs(60);
 ///
 /// Longer than `PROBE_HEALTHY_EVERY`, deliberately: a probe failure that wore
 /// off before the next probe would leave the route a candidate again with
-/// nothing new known about it, which is what a field report showed - «напрямую»
+/// nothing new known about it, which is what a field report showed - «direct»
 /// failed its handshake every two and a half minutes for an hour and a half and
 /// was still picked as the gate route, because a failed probe only cleared the
 /// measurement and an unmeasured route is a candidate. This keeps a route that
@@ -702,16 +702,16 @@ pub fn refresh_leader(usable: impl Fn(Kind) -> bool) {
         t.leader = Some(best);
     }
     let describe = |k: Kind| match fresh(&s.samples, k) {
-        Some(d) => format!("{} ({} мс)", k.label(), d.as_millis()),
-        None => format!("{} (не измерен)", k.label()),
+        Some(d) => format!("{} ({} ms)", k.label(), d.as_millis()),
+        None => format!("{} (not measured)", k.label()),
     };
     let line = match s.leader {
         Some(prev) => format!(
-            "маршрут гейт-хостов: {}, было {}",
+            "gate-host route: {}, previously {}",
             describe(best),
             describe(prev)
         ),
-        None => format!("маршрут гейт-хостов: {}", describe(best)),
+        None => format!("gate-host route: {}", describe(best)),
     };
     note(&line);
 }
@@ -725,7 +725,7 @@ pub fn refresh_leader(usable: impl Fn(Kind) -> bool) {
 /// A benched Own joins the benched tier like any other route. Putting it first
 /// regardless meant a region 400 through the user's proxy was answered by
 /// cutting its tunnels and sending the retry straight back into it - the log
-/// said «следующее соединение пойдёт другим» and the next one went the same
+/// said «the next connection will use another route» and the next one went the same
 /// way, refusal after refusal. The bench ends, or an answer lifts it, and Own
 /// is first again.
 fn order_with(s: &Snapshot, usable: impl Fn(Kind) -> bool) -> Vec<Kind> {
@@ -1008,7 +1008,7 @@ fn end_gate_connection() {
     if let Some(kind) = went_silent {
         if let Some(bench) = silence(kind, live_answer(kind).is_some()) {
             note(&format!(
-                "{}: соединение открылось, но Google не ответил ни байта — маршрут отложен на {} мин, следующие соединения идут другим путём",
+                "{}: connection opened, but Google did not return any bytes — route deferred for {} min; subsequent connections use another route",
                 kind.label(),
                 bench.as_secs() / 60
             ));
@@ -1099,7 +1099,7 @@ pub fn note_used(kind: Kind) {
     }
 }
 
-pub const PAID_LABEL: &str = "сервер режима PAID";
+pub const PAID_LABEL: &str = "PAID server route";
 
 struct PaidTunnel {
     id: u64,

@@ -25,15 +25,11 @@ SetupMutex=AI.Unlocker.Setup
 WizardStyle=modern
 
 [Languages]
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-russian.LaunchAfterSetup=Запустить AI Unlocker после установки
 english.LaunchAfterSetup=Launch AI Unlocker after installation
-russian.ViewLicense=Открыть текст лицензии на GitHub
 english.ViewLicense=View license on GitHub
-russian.CreateDesktopShortcut=Создать ярлык на рабочем столе
 english.CreateDesktopShortcut=Create a desktop shortcut
 
 [Tasks]

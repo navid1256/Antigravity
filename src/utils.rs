@@ -31,8 +31,8 @@ pub fn no_window(cmd: &mut Command) -> &mut Command {
 /// through `Add-DnsClientNrptRule` and friends, which are CIM cmdlets and
 /// therefore go through WMI - a service that on some machines simply stops
 /// answering. One of those and the whole program stops on a printed line with no
-/// way out, which is what users reported as an eternal hang at "Патч для Google
-/// серверов..." while the same build was fine on other machines. Generous, since
+/// way out, which is what users reported as an eternal hang at "Patching Google
+/// servers..." while the same build was fine on other machines. Generous, since
 /// these cmdlets take a second or two normally, and a slow machine must not lose
 /// its rules to an impatient limit.
 const PS_LIMIT: Duration = Duration::from_secs(60);
@@ -360,9 +360,9 @@ pub fn set_clipboard_text(text: &str) -> bool {
 
 /// What the saved report is called. One fixed name, not a stamped one: the
 /// point is a file the user can find and attach without being told a path, and
-/// a Desktop collecting `отчёт (7).txt` is its own kind of mess. Pressing the
+/// a Desktop collecting `report (7).txt` is its own kind of mess. Pressing the
 /// button again replaces it.
-pub const REPORT_FILE: &str = "AI Unlocker - отчёт.txt";
+pub const REPORT_FILE: &str = "AI Unlocker - report.txt";
 
 /// The user's Desktop.
 ///
@@ -491,7 +491,7 @@ pub fn reveal_in_explorer(path: &Path) {
     #[cfg(target_os = "windows")]
     {
         // `/select,"<path>"` verbatim. `arg()` quotes the whole thing once the
-        // path has a space - `"/select,D:\Desktop\... отчёт.txt"` - which
+        // path has a space - `"/select,D:\Desktop\... report.txt"` - which
         // Explorer does not parse and answers by opening Documents. Explorer
         // exits non-zero even when it worked, so the status is not asked for.
         use std::os::windows::process::CommandExt;
@@ -737,17 +737,17 @@ mod tests {
     fn a_saved_report_is_what_notepad_expects() {
         let dir = std::env::temp_dir().join("ag_unlocker_report_test");
         std::fs::create_dir_all(&dir).expect("temp dir");
-        let path = save_text_file(&dir, REPORT_FILE, "Отчёт\nвторая строка\n").expect("written");
+        let path = save_text_file(&dir, REPORT_FILE, "\u{41e}\u{442}\u{447}\u{451}\u{442}\n\u{432}\u{442}\u{43e}\u{440}\u{430}\u{44f} \u{441}\u{442}\u{440}\u{43e}\u{43a}\u{430}\n").expect("written");
         assert_eq!(path.file_name().and_then(|f| f.to_str()), Some(REPORT_FILE));
         let raw = std::fs::read(&path).expect("read back");
         let text = String::from_utf8(raw).expect("utf-8");
         #[cfg(target_os = "windows")]
         {
             assert!(text.starts_with('\u{feff}'), "no BOM");
-            assert!(text.contains("Отчёт\r\nвторая"), "no CRLF: {text:?}");
+            assert!(text.contains("\u{41e}\u{442}\u{447}\u{451}\u{442}\r\n\u{432}\u{442}\u{43e}\u{440}\u{430}\u{44f}"), "no CRLF: {text:?}");
         }
         #[cfg(not(target_os = "windows"))]
-        assert_eq!(text, "Отчёт\nвторая строка\n");
+        assert_eq!(text, "\u{41e}\u{442}\u{447}\u{451}\u{442}\n\u{432}\u{442}\u{43e}\u{440}\u{430}\u{44f} \u{441}\u{442}\u{440}\u{43e}\u{43a}\u{430}\n");
         std::fs::remove_dir_all(&dir).ok();
     }
 

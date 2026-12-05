@@ -275,7 +275,7 @@ fn check_host(host: &str, pin: u32, generation: u64) {
             })
             .next();
         crate::dns_forwarder::log_proxy(&format!(
-            "DNS {host}: доступно {}/{} прокси{}{}; регион подтверждается ответом модели",
+            "DNS {host}: {}/{} proxies available{}{}; region is confirmed by the model response",
             after.len(),
             results.len(),
             if failures.is_some() { "; " } else { "" },

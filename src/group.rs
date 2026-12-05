@@ -95,7 +95,7 @@ const REJECT_AFTER: u32 = 2;
 
 /// What the switch says once the pool refuses this PC's key: the key was
 /// replaced by a newer one (one PC per user), or this PC's code changed.
-pub const KEY_DEAD_NOTE: &str = "код перестал работать — получите новый в группе и вставьте его";
+pub const KEY_DEAD_NOTE: &str = "the code stopped working — get a new one in the group and paste it";
 
 /// A server answered this key with a refusal.
 fn note_refused(key: &GroupKey) {
@@ -344,7 +344,7 @@ fn pick_server(key: &GroupKey) -> (usize, String) {
         state.current = Some(pick);
         drop(state);
         crate::dns_forwarder::log_proxy(&format!(
-            "Прокси из группы: сервер #{} из {} (CPU {}%)",
+            "Group proxy: server #{} of {} (CPU {}%)",
             pick + 1,
             total,
             cpu
@@ -373,7 +373,7 @@ pub fn bench_current_server() -> bool {
     state.current = None;
     drop(state);
     crate::dns_forwarder::log_proxy(&format!(
-        "Прокси из группы: сервер #{} отдал region-400 — отложен на 5 мин, следующее соединение пойдёт на другой",
+        "Group proxy: server #{} returned region-400 — deferred for 5 min; the next connection will use another server",
         cur + 1
     ));
     group_state()
@@ -404,7 +404,7 @@ fn scrub(msg: &str) -> String {
     let mut out = msg.to_string();
     for h in hosts {
         if !h.is_empty() {
-            out = out.replace(&h, "<сервер>");
+            out = out.replace(&h, "<server>");
         }
     }
     out
@@ -439,7 +439,7 @@ fn group_route() -> &'static Route {
     static ROUTE: OnceLock<Route> = OnceLock::new();
     ROUTE.get_or_init(|| {
         Route::new(
-            Box::leak("Прокси из группы".into()),
+            Box::leak("Group proxy".into()),
             crate::routes::Kind::Group,
         )
     })
@@ -487,7 +487,7 @@ fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
 
 /// The server's name and addresses, resolved at most every 10 minutes.
 fn server_addrs(server: &str, force_refresh: bool) -> Result<(String, Vec<SocketAddr>), String> {
-    let (host, port) = valid_server_name(server).ok_or("нет сервера")?;
+    let (host, port) = valid_server_name(server).ok_or("no server")?;
     // (addresses, fresh): a stale answer is kept to fall back on, never dropped.
     let cached = {
         let state = group_state().lock().unwrap();
@@ -524,7 +524,7 @@ fn server_addrs(server: &str, force_refresh: bool) -> Result<(String, Vec<Socket
     if resolved.is_empty() {
         return match cached {
             Some((a, _)) => Ok((host, a)),
-            None => Err("нет IPv4 адресов".to_string()),
+            None => Err("no IPv4 addresses".to_string()),
         };
     }
     if let Some(s) = group_state()
@@ -569,11 +569,11 @@ fn open_tls(
             break;
         }
     }
-    let sock = sock.ok_or_else(|| "не удалось подключиться".to_string())?;
+    let sock = sock.ok_or_else(|| "could not connect".to_string())?;
     sock.set_read_timeout(Some(budget)).ok();
     sock.set_write_timeout(Some(budget)).ok();
     STAGES.with(|c| c.set([dns_ms, t_tcp.elapsed().as_millis() as u64, 0]));
-    let name = ServerName::try_from(host).map_err(|_| "недопустимое имя сервера".to_string())?;
+    let name = ServerName::try_from(host).map_err(|_| "invalid server name".to_string())?;
     let tls = ClientConnection::new(agu2_config(), name).map_err(|e| e.to_string())?;
     Ok((tls, sock))
 }
@@ -583,7 +583,7 @@ fn fresh_nonce() -> Result<String, String> {
     default_provider()
         .secure_random
         .fill(&mut nonce)
-        .map_err(|_| "генератор случайных чисел отказал")?;
+        .map_err(|_| "random number generator failed")?;
     Ok(hex::encode(nonce))
 }
 
@@ -621,14 +621,14 @@ fn open_agu2(
     let mut buf = [0u8; 1024];
     let hdr_end = loop {
         match stream.read(&mut buf) {
-            Ok(0) => return Err("сервер группы отказал: соединение закрыто".to_string()),
+            Ok(0) => return Err("group server rejected the request: connection closed".to_string()),
             Ok(n) => {
                 acc.extend_from_slice(&buf[..n]);
                 if let Some(pos) = acc.windows(4).position(|w| w == b"\r\n\r\n") {
                     break pos + 4;
                 }
                 if acc.len() > 4096 {
-                    return Err("сервер группы отказал: ответ слишком велик".to_string());
+                    return Err("group server rejected the request: response too large".to_string());
                 }
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock => {}
@@ -648,7 +648,7 @@ fn open_agu2(
         if status.starts_with("HTTP/") {
             note_refused(key);
         }
-        return Err(format!("сервер группы отказал: {}", status));
+        return Err(format!("group server rejected the request: {}", status));
     }
     note_accepted(key);
 
@@ -1140,7 +1140,7 @@ fn fetch_status(key: &GroupKey, server: &str) -> Result<Status, String> {
         // must not hold the poll for a read timeout per byte.
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            return Err("нет ответа вовремя".to_string());
+            return Err("no response in time".to_string());
         }
         sock.set_read_timeout(Some(left)).ok();
         match rustls::Stream::new(&mut tls, &mut sock).read(&mut buf) {
@@ -1148,7 +1148,7 @@ fn fetch_status(key: &GroupKey, server: &str) -> Result<Status, String> {
             Ok(n) => {
                 raw.extend_from_slice(&buf[..n]);
                 if raw.len() > 64 * 1024 {
-                    return Err("ответ слишком велик".to_string());
+                    return Err("response is too large".to_string());
                 }
             }
             // A peer that closes without close_notify still sent its answer.
@@ -1159,12 +1159,12 @@ fn fetch_status(key: &GroupKey, server: &str) -> Result<Status, String> {
     let end = raw
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .ok_or("нет ответа")?;
+        .ok_or("no response")?;
     let head = String::from_utf8_lossy(&raw[..end]).into_owned();
     let body = &raw[end + 4..];
     if !head.lines().next().unwrap_or("").contains(" 200") {
         note_refused(key);
-        return Err("сервер отказал".to_string());
+        return Err("server rejected the request".to_string());
     }
     let sig = head
         .lines()
@@ -1176,7 +1176,7 @@ fn fetch_status(key: &GroupKey, server: &str) -> Result<Status, String> {
     signed.extend_from_slice(body);
     let want = hex::encode(hmac_sha256(&key.user_key, &signed));
     if !crate::group_key::ct_eq(want.as_bytes(), sig.as_bytes()) {
-        return Err("подпись не сходится".to_string());
+        return Err("signature mismatch".to_string());
     }
     note_accepted(key);
     let v: serde_json::Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
@@ -1302,13 +1302,13 @@ fn poll_pool(key: &GroupKey) {
 
     for (n, why) in failed {
         crate::dns_forwarder::log_proxy(&format!(
-            "Прокси из группы #{}: статус: {}",
+            "Group proxy #{}: status: {}",
             n,
             scrub(&why)
         ));
     }
     if let Some(names) = saved {
-        crate::dns_forwarder::log_proxy(&format!("Прокси из группы: серверов в пуле {}", total));
+        crate::dns_forwarder::log_proxy(&format!("Group proxy: servers in pool {}", total));
         save_servers(key, names);
     }
     for name in retry {
@@ -1355,7 +1355,7 @@ fn probe_via(key: &GroupKey, server: &str, force_refresh: bool) -> Result<(), St
         let mut stream = rustls::Stream::new(&mut tls, &mut stream_owned);
 
         if !leftover.is_empty() {
-            return Err("неожиданные данные после CONNECT".to_string());
+            return Err("unexpected data after CONNECT".to_string());
         }
 
         stream
@@ -1368,7 +1368,7 @@ fn probe_via(key: &GroupKey, server: &str, force_refresh: bool) -> Result<(), St
             let t_sys = Instant::now();
             let _ = server.to_socket_addrs();
             crate::dns_forwarder::log_proxy(&format!(
-                "замер группы: всего {} мс = имя {} + TCP {} + TLS/CONNECT {} + внутренний TLS и ответ {}; системный DNS для сервера {} мс",
+                "group timing: total {} ms = name {} + TCP {} + TLS/CONNECT {} + inner TLS and response {}; system DNS for server {} ms",
                 total,
                 dns_ms,
                 tcp_ms,
@@ -1378,7 +1378,7 @@ fn probe_via(key: &GroupKey, server: &str, force_refresh: bool) -> Result<(), St
             ));
             Ok(())
         } else {
-            Err("ответ не похож на HTTP".to_string())
+            Err("response does not look like HTTP".to_string())
         }
     }
 }

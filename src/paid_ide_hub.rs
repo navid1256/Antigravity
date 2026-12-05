@@ -27,18 +27,18 @@ impl Setting {
         };
         let value = property
             .value()
-            .ok_or("Antigravity IDE: значение serverPort отсутствует")?;
+            .ok_or("Antigravity IDE: serverPort is missing")?;
         match serde_json::from_str(&value.to_string()) {
             Ok(serde_json::Value::Number(number)) => number
                 .as_u64()
                 .and_then(|value| u16::try_from(value).ok())
                 .map(Self::Number)
                 .ok_or_else(|| {
-                    "Antigravity IDE: serverPort должен быть в диапазоне 0–65535".into()
+                    "Antigravity IDE: serverPort must be between 0 and 65535".into()
                 }),
             Ok(serde_json::Value::String(text)) => Ok(Self::Text(text)),
             Ok(serde_json::Value::Null) => Ok(Self::Null),
-            _ => Err("Antigravity IDE: недопустимое значение serverPort".into()),
+            _ => Err("Antigravity IDE: invalid serverPort value".into()),
         }
     }
 
@@ -48,7 +48,7 @@ impl Setting {
             Self::Text(value) if !value.trim().is_empty() => value
                 .trim()
                 .parse()
-                .map_err(|_| "Antigravity IDE: serverPort должен быть в диапазоне 0–65535".into()),
+                .map_err(|_| "Antigravity IDE: serverPort must be between 0 and 65535".into()),
             _ => Ok(0),
         }
     }
@@ -86,13 +86,13 @@ fn parse(text: &str) -> Result<(CstRootNode, CstObject), String> {
         text.trim_start_matches('\u{feff}'),
         &ParseOptions::default(),
     )
-    .map_err(|error| format!("Настройки Antigravity IDE: {error}"))?;
+    .map_err(|error| format!("Antigravity IDE settings: {error}"))?;
     let object = if let Some(object) = root.object_value() {
         object
     } else if root.value().is_none() {
         root.object_value_or_set()
     } else {
-        return Err("Настройки Antigravity IDE должны содержать объект JSONC".into());
+        return Err("Antigravity IDE settings must contain a JSONC object".into());
     };
     Ok((root, object))
 }
@@ -114,7 +114,7 @@ fn backup_path() -> PathBuf {
 }
 
 pub(super) fn settings_path() -> Result<PathBuf, String> {
-    let root = std::env::var_os("APPDATA").ok_or("Не найден каталог настроек Antigravity IDE")?;
+    let root = std::env::var_os("APPDATA").ok_or("Antigravity IDE settings directory not found")?;
     Ok(PathBuf::from(root).join("Antigravity IDE/User/settings.json"))
 }
 
@@ -155,7 +155,7 @@ impl Hub {
 
     pub fn verify(&self, proxy_port: u16) -> Result<(), String> {
         if self.port == proxy_port {
-            return Err("Порт backend Antigravity IDE совпадает с портом прокси PAID".into());
+            return Err("Antigravity IDE backend port conflicts with the PAID proxy port".into());
         }
         let address = SocketAddr::from(([127, 0, 0, 1], self.port));
         if let Some(image) = crate::portcheck::listener_path(address) {
@@ -170,7 +170,7 @@ impl Hub {
             return Ok(());
         }
         Err(format!(
-            "Локальный порт backend Antigravity IDE {} занят другой программой",
+            "Antigravity IDE backend port {} is already in use by another program",
             self.port
         ))
     }
@@ -184,7 +184,7 @@ impl Hub {
             0 if self.port == DEFAULT_PORT => {}
             _ => {
                 return Err(
-                    "Порт backend Antigravity IDE изменился. Перезапустите AI Unlocker.".into(),
+                    "Antigravity IDE backend port changed. Restart AI Unlocker.".into(),
                 )
             }
         }
@@ -192,7 +192,7 @@ impl Hub {
         if backup()?.is_none() {
             let encoded = serde_json::to_string(&value).map_err(|error| error.to_string())?;
             crate::patch_ide::write_atomic(&backup_path(), &encoded)
-                .map_err(|error| format!("Резервная копия порта backend IDE: {error}"))?;
+                .map_err(|error| format!("IDE backend port backup: {error}"))?;
         }
         Setting::Number(self.port).write(&object);
         write(&self.settings, &original, &root)

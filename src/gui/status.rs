@@ -8,7 +8,7 @@
 //!
 //! The rules that shaped it, each one a bug that shipped before:
 //!
-//! * **"Работает" needs proof.** Only a model answer in the client's own log
+//! * **"Working" needs proof.** Only a model answer in the client's own log
 //!   turns the card green. Silence after a refusal used to read as "fixed" -
 //!   and silence is also exactly what a user who gave up produces (G50).
 //! * **One action at most, and a real one.** A card that says what is wrong
@@ -22,8 +22,8 @@ use std::time::Duration;
 use crate::gate::View;
 use crate::ops::{Cap, Status};
 
-pub const VPN_TRAFFIC_NOTICE: &str = "Трафик анлокера идёт через VPN.\n\
-    Если возникают ошибки, добавьте анлокер в исключения приложения VPN.";
+pub const VPN_TRAFFIC_NOTICE: &str = "Unlocker traffic is routed through your VPN.\n\
+    If you encounter errors, add the unlocker to your VPN app's exclusions.";
 
 /// How the card is coloured, and how loud it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,10 +56,10 @@ pub enum Action {
 impl Action {
     pub fn label(self) -> &'static str {
         match self {
-            Action::EnableAll => "Включить всё",
-            Action::Elevate => "Перезапустить от имени администратора",
-            Action::Repair => "Починить",
-            Action::Verify => "Пройти верификацию в браузере",
+            Action::EnableAll => "Enable all",
+            Action::Elevate => "Restart as administrator",
+            Action::Repair => "Repair",
+            Action::Verify => "Verify account in browser",
         }
     }
 }
@@ -169,7 +169,7 @@ const VERIFY_FOR: Duration = Duration::from_secs(30 * 60);
 /// between: past that, "send it again" has been tried and did not help.
 const STUCK_LINES: usize = 12;
 
-/// How long a refusal is "happening now" and the card says «Чиним». After it,
+/// How long a refusal is "happening now" and the card says «Fixing». After it,
 /// with no answer since, the card asks for a check instead: nothing is being
 /// fixed any more, and nothing has been shown to work either.
 const FIXING_FOR: Duration = Duration::from_secs(10 * 60);
@@ -200,7 +200,7 @@ impl Facts {
             .map(|x| (aged(x.ago), gate.seen.map_or(0, |s| s.count)));
         let answer = gate.answered.map(|x| aged(x.ago));
         // The relay's record is only worth anything while the relay runs: a record
-        // outlives its writer by up to `STALE_AFTER`, and "обход перехватил" about a
+        // outlives its writer by up to `STALE_AFTER`, and "intercepted by the bypass" about a
         // dead service is the worst sentence this card could say (I58).
         let relay = gate.relay.as_ref().filter(|_| s.relay_running);
         let answered = refusal.and_then(|(ago, _)| {
@@ -299,49 +299,49 @@ pub fn provider_name(name: &str) -> String {
 
 /// The master switch of the bypass: what it is called and what it does.
 pub const BYPASS_TEXT: (&str, &str) = (
-    "Снять ошибку 400 в чате с ИИ",
-    "Сам находит рабочий путь до серверов Google и переключается, если путь \
-     перестал работать — с VPN и без.",
+    "Bypass error 400 in AI chat",
+    "Automatically finds a working route to Google servers and switches if the route \
+     stops working — with or without a VPN.",
 );
 
 /// What a switch is called and what it does, in both front ends.
 pub fn switch_text(cap: Cap) -> (&'static str, &'static str) {
     match cap {
         Cap::ClientPatch => (
-            "Вход в аккаунт из-под санкций",
-            "Снимает блокировку входа в Google-аккаунт из санкционного региона.",
+            "Account sign-in from restricted regions",
+            "Allows Google account sign-in from a restricted region.",
         ),
         Cap::Watchdog => (
-            "Автопатч",
-            "Сам накладывает патч на найденный Antigravity — сразу после установки и после каждого обновления, которое его стирает.",
+            "Auto-patch",
+            "Automatically patches detected Antigravity installations — immediately after installation and after every update that removes the patch.",
         ),
         Cap::Dns => (
-            "Обход через DNS",
-            "Служба на этом компьютере отвечает на имена двух серверов Google и держит их \
-             разрешающимися через сервисы разблокировки. Без неё обход не работает.",
+            "Bypass via DNS",
+            "A service on this computer resolves the names of two Google servers through \
+             unblocking services. The bypass cannot work without it.",
         ),
         Cap::LocalProxy => (
-            "Локальный прокси",
-            "Соединения Antigravity с этими двумя серверами идут через посредника внутри \
-             вашего компьютера: он выбирает путь, который реально работает, и переключается \
-             сам. Содержимое не расшифровывается — посредник только передаёт байты.",
+            "Local proxy",
+            "Antigravity's connections to these two servers go through a local proxy on \
+             your computer: it selects a route that actually works and switches \
+             automatically. The contents are not decrypted — the proxy only forwards bytes.",
         ),
         Cap::GroupProxy => (
-            "Лицензия FREE",
-            "Выделенный сервер группы: через него идут только запросы к моделям.",
+            "FREE license",
+            "The group's dedicated server: only model requests go through it.",
         ),
         Cap::OwnProxy => (
-            "Свой HTTP-прокси",
-            "Ваш собственный прокси в разрешённой стране — он всегда пробуется первым. \
-             Формат: логин:пароль@адрес:порт — или просто адрес:порт, если пароля нет, \
-             например ivan:secret@203.0.113.9:3128. Только HTTP-прокси, SOCKS не \
-             подойдёт. Google может не принять прокси из дата-центра даже там.",
+            "Custom HTTP proxy",
+            "Your own proxy in an allowed country — always tried first. \
+             Format: username:password@host:port — or just host:port without a password, \
+             for example ivan:secret@203.0.113.9:3128. Only HTTP proxies are supported; SOCKS will not \
+             work. Google may reject datacenter proxies even in an allowed country.",
         ),
         Cap::DnsRotation => (
-            "Ротация между серверами",
-            "Включено: запрос идёт ко всем включённым серверам, ответ сверяется \
-             с эталонным резолвером. Выключено: используется только первый \
-             включённый в списке, запасных не будет.",
+            "Rotate between servers",
+            "On: queries go to all enabled servers, and answers are checked \
+             against a reference resolver. Off: only the first \
+             enabled server in the list is used, with no fallback.",
         ),
     }
 }
@@ -353,9 +353,9 @@ pub fn switch_text(cap: Cap) -> (&'static str, &'static str) {
 fn blocked(b: &crate::gate::Blocker, exe: &str) -> Headline {
     let port = b.addr.rsplit(':').next().unwrap_or(&b.addr);
     let effect = match b.what.as_str() {
-        "door" => "Antigravity обращается к Google мимо обхода и получает ошибку 400",
-        "dns" => "подмена адресов не работает и запросы к Google идут медленнее",
-        _ => "обход ошибки 400 работает не полностью",
+        "door" => "Antigravity contacts Google outside the bypass and receives error 400",
+        "dns" => "address substitution is not working, and requests to Google are slower",
+        _ => "the error 400 bypass is only partially working",
     };
     // Port 53 held by a service is the one case where the image name is worse
     // than useless: it is `svchost.exe`, which the user cannot act on. What
@@ -366,13 +366,13 @@ fn blocked(b: &crate::gate::Blocker, exe: &str) -> Headline {
     if b.what == "dns" && b.cause == "held" && system_holder {
         return Headline {
             tone: Tone::Action,
-            title: format!("Порт {port} занят системной службой"),
+            title: format!("Port {port} is held by a system service"),
             detail: format!(
-                "Порт {port} держит системная служба Windows, поэтому {effect}. Обычно это \
-                 «Общий доступ к подключению к Интернету (ICS)» — его включают Hyper-V, \
-                 мобильный хот-спот и виртуальные машины. Откройте «Службы», остановите \
-                 «Общий доступ к подключению к Интернету (ICS)» и поставьте тип запуска \
-                 «Отключена». Обход займёт порт сам в течение минуты."
+                "A Windows system service holds port {port}, so {effect}. This is usually \
+                 «Internet Connection Sharing (ICS)», enabled by Hyper-V, \
+                 mobile hotspot, or virtual machines. Open «Services», stop \
+                 «Internet Connection Sharing (ICS)» and set its startup type to \
+                 «Disabled». The bypass will claim the port automatically within a minute."
             ),
             action: Some(Action::Repair),
         };
@@ -380,41 +380,41 @@ fn blocked(b: &crate::gate::Blocker, exe: &str) -> Headline {
     let (title, detail) = match b.cause.as_str() {
         "held" => {
             let who = if b.by.is_empty() {
-                "другая программа".to_string()
+                "another program".to_string()
             } else {
-                format!("программа «{}»", b.by)
+                format!("the program «{}»", b.by)
             };
             (
-                format!("Порт {port} занят другой программой"),
+                format!("Port {port} is held by another program"),
                 format!(
-                    "Порт {port} на этом компьютере занимает {who}, поэтому {effect}. Закройте её \
-                     или отключите в ней веб-сервер — обход сам займёт порт в течение минуты. \
-                     Или нажмите «Починить»."
+                    "On this computer, port {port} is held by {who}, so {effect}. Close it \
+                     or disable its web server — the bypass will claim the port within a minute. \
+                     Or click «Repair»."
                 ),
             )
         }
         "reserved" => (
-            format!("Windows закрыла порт {port}"),
+            format!("Windows reserved port {port}"),
             format!(
-                "Порт {port} зарезервирован системой — так делают Hyper-V, WSL и Docker, — \
-                 поэтому {effect}. Откройте командную строку от имени администратора, выполните \
-                 «net stop winnat», затем «net start winnat» и нажмите «Починить»."
+                "Port {port} is reserved by the system — Hyper-V, WSL, and Docker \
+                 can do this, so {effect}. Open a command prompt as administrator, run \
+                 «net stop winnat», then «net start winnat» and click «Repair»."
             ),
         ),
         "denied" => (
-            "Антивирус блокирует обход".to_string(),
+            "Antivirus is blocking the bypass".to_string(),
             format!(
-                "Антивирус или файрвол не даёт службе обхода открыть порт {port}, поэтому \
-                 {effect}. Добавьте в исключения антивируса файл {} — обход заработает сам в \
-                 течение минуты. Или нажмите «Починить».",
+                "Antivirus or a firewall is preventing the bypass service from opening port {port}, so \
+                 {effect}. Add {} to your antivirus exclusions — the bypass will start working within \
+                 a minute. Or click «Repair».",
                 exe_or_default(exe)
             ),
         ),
         _ => (
-            format!("Порт {port} недоступен"),
+            format!("Port {port} is unavailable"),
             format!(
-                "Служба обхода не может открыть порт {port} ({}), поэтому {effect}. Нажмите \
-                 «Починить»; не помогло — {}",
+                "The bypass service cannot open port {port} ({}), so {effect}. Click \
+                 Repair; if that does not help, {}",
                 b.error,
                 super::report::when_stuck()
             ),
@@ -447,16 +447,16 @@ pub fn exclusion_path(f: &Facts, h: &Headline) -> Option<String> {
 /// One blocker as a line of the report: what, where, why.
 pub fn blocker_line(b: &crate::gate::Blocker) -> String {
     let what = match b.what.as_str() {
-        "door" => "локальные адреса гейт-хостов",
-        "dns" => "DNS-релей",
-        _ => "локальный прокси",
+        "door" => "local gate-host addresses",
+        "dns" => "DNS-relay",
+        _ => "local proxy",
     };
     let why = match b.cause.as_str() {
-        "held" if !b.by.is_empty() => format!("порт занят программой «{}»", b.by),
-        "held" => "порт занят другой программой".to_string(),
-        "reserved" => "порт зарезервирован Windows (Hyper-V/WSL/Docker)".to_string(),
-        "denied" => "доступ запрещён — антивирус или файрвол".to_string(),
-        _ => "причина не определена".to_string(),
+        "held" if !b.by.is_empty() => format!("port held by program «{}»", b.by),
+        "held" => "port held by another program".to_string(),
+        "reserved" => "port reserved by Windows (Hyper-V/WSL/Docker)".to_string(),
+        "denied" => "access denied — antivirus or firewall".to_string(),
+        _ => "unknown cause".to_string(),
     };
     format!("{what} ({}): {why} — {}", b.addr, b.error)
 }
@@ -467,8 +467,8 @@ pub fn headline(f: &Facts) -> Headline {
     if !f.installs_found && !f.patch_on && !f.bypass_on {
         return Headline {
             tone: Tone::Off,
-            title: "Antigravity не найден".into(),
-            detail: "Установите Antigravity или укажите папку с ним ниже — карандаш рядом с нужной строкой."
+            title: "Antigravity not found".into(),
+            detail: "Install Antigravity or specify its folder below — use the pencil next to the relevant row."
                 .into(),
             action: None,
         };
@@ -486,12 +486,12 @@ pub fn headline(f: &Facts) -> Headline {
     if let Some((ago, _)) = verify_due {
         return Headline {
             tone: Tone::Action,
-            title: "Нужна верификация аккаунта Google".into(),
+            title: "Account verification required by Google".into(),
             detail: format!(
-                "Google попросил подтвердить аккаунт — {}. Antigravity не всегда показывает \
-                 для этого кнопку. Нажмите кнопку ниже: страница Google откроется в браузере \
-                 по умолчанию — в нём должен быть выполнен вход в этот же аккаунт. После \
-                 подтверждения отправьте сообщение в Antigravity ещё раз.",
+                "Google requested account verification — {}. Antigravity does not always show \
+                 a button for this. Click below to open Google's page in your default \
+                 browser — sign in there with the same account. After \
+                 verification, send your message in Antigravity again.",
                 ago_text(*ago)
             ),
             action: Some(Action::Verify),
@@ -507,11 +507,11 @@ pub fn headline(f: &Facts) -> Headline {
     if let Some((ago, _)) = unauthorized {
         return Headline {
             tone: Tone::Action,
-            title: "Antigravity нужно перезайти в аккаунт".into(),
+            title: "Antigravity needs you to sign in again".into(),
             detail: format!(
-                "Google отвечает ошибкой 401 — {}: учётные данные Antigravity перестали \
-                 совпадать. Выйдите из аккаунта в Antigravity и войдите заново. Обход эту \
-                 ошибку не исправит.",
+                "Google returns error 401 — {}: Antigravity's credentials no longer \
+                 match. Sign out of Antigravity and sign in again. The bypass cannot fix this \
+                 error.",
                 ago_text(ago)
             ),
             action: None,
@@ -528,27 +528,27 @@ pub fn headline(f: &Facts) -> Headline {
         let which = if model.is_empty() {
             String::new()
         } else {
-            format!(" для модели «{model}»")
+            format!(" for model «{model}»")
         };
         return match kind {
             crate::ls_log::OverloadKind::Capacity => Headline {
                 tone: Tone::Action,
-                title: "Серверы Google перегружены".into(),
+                title: "Google servers are overloaded".into(),
                 detail: format!(
-                    "Google отвечает ошибкой 503 — {}: нет свободных мощностей{which}. Обход тут ни \
-                     при чём — запрос до Google дошёл. Рекомендуется выбрать в Antigravity другую \
-                     модель или повторить позже.",
+                    "Google returned error 503 — {}: no capacity is available{which}. The bypass \
+                     did not cause this; the request reached Google. Try another model in \
+                     Antigravity or try again later.",
                     ago_text(*ago)
                 ),
                 action: None,
             },
             crate::ls_log::OverloadKind::Quota => Headline {
                 tone: Tone::Action,
-                title: "Закончился лимит токенов".into(),
+                title: "Token limit reached".into(),
                 detail: format!(
-                    "Google отвечает ошибкой 429 — {}: исчерпан лимит токенов или кредитов \
-                     аккаунта{which}. Обход тут ни при чём — запрос до Google дошёл. Выберите в \
-                     Antigravity другую модель, смените аккаунт или дождитесь обновления лимита.",
+                    "Google returned error 429 — {}: the account has reached its token or credit \
+                     limit{which}. The bypass did not cause this; the request reached Google. Try \
+                     another model in Antigravity, switch accounts, or wait for the limit to reset.",
                     ago_text(*ago)
                 ),
                 action: None,
@@ -562,9 +562,9 @@ pub fn headline(f: &Facts) -> Headline {
     if !f.admin && (!f.bypass_on || service_broken) {
         return Headline {
             tone: Tone::Action,
-            title: "Нужны права администратора".into(),
-            detail: "Без них обход ошибки 400 не установить и не починить. Разблокировка входа \
-                     работает и так."
+            title: "Administrator rights required".into(),
+            detail: "They are required to install or repair the error 400 bypass. Account sign-in unlocking \
+                     works without them."
                 .into(),
             action: Some(Action::Elevate),
         };
@@ -572,18 +572,18 @@ pub fn headline(f: &Facts) -> Headline {
 
     if !f.patch_on || !f.bypass_on {
         let what = match (f.patch_on, f.bypass_on) {
-            (false, false) => "Разблокировка входа и обход ошибки 400 выключены.",
-            (false, true) => "Разблокировка входа выключена.",
-            _ => "Обход ошибки 400 выключен.",
+            (false, false) => "Account sign-in unlocking and the error 400 bypass are off.",
+            (false, true) => "Account sign-in unlocking is off.",
+            _ => "The error 400 bypass is off.",
         };
         let closes = if f.patch_on {
             ""
         } else {
-            " Antigravity закроется на пару секунд."
+            " Antigravity will close for a few seconds."
         };
         return Headline {
             tone: Tone::Off,
-            title: "Включено не всё".into(),
+            title: "Some features are off".into(),
             detail: format!("{what}{closes}"),
             action: Some(Action::EnableAll),
         };
@@ -593,13 +593,13 @@ pub fn headline(f: &Facts) -> Headline {
         return Headline {
             tone: Tone::Action,
             title: if !f.relay_running {
-                "Служба обхода не работает".into()
+                "Bypass service is not running".into()
             } else if f.relay_outdated {
-                "Служба обхода устарела".into()
+                "Bypass service is outdated".into()
             } else {
-                "Служба обхода работает не полностью".into()
+                "Bypass service is only partially working".into()
             },
-            detail: "Без неё ошибка 400 не обходится. Кнопка переустановит и запустит её.".into(),
+            detail: "Without it, error 400 cannot be bypassed. The button reinstalls and starts it.".into(),
             action: Some(Action::Repair),
         };
     }
@@ -621,12 +621,12 @@ pub fn headline(f: &Facts) -> Headline {
             Some(true) => {
                 return Headline {
                     tone: Tone::Action,
-                    title: "Антивирус или файрвол не пропускает обход".into(),
+                    title: "Antivirus or firewall is blocking the bypass".into(),
                     detail: format!(
-                        "Служба обхода уже несколько минут не может соединиться ни с одним \
-                         сервером, хотя у других программ интернет есть. Так бывает, когда её \
-                         блокирует антивирус или файрвол. Добавьте в исключения антивируса, \
-                         файрвола или VPN файл {} и нажмите «Починить».",
+                        "The bypass service has been unable to connect to any \
+                         server for several minutes, although other programs have internet access. This can happen when \
+                        antivirus software or a firewall is blocking it. Add file {} to your \
+                        antivirus, firewall, or VPN exclusions, then click Repair.",
                         exe_or_default(&f.relay_exe)
                     ),
                     action: Some(Action::Repair),
@@ -635,11 +635,11 @@ pub fn headline(f: &Facts) -> Headline {
             Some(false) => {
                 return Headline {
                     tone: Tone::Off,
-                    title: "Нет подключения к интернету".into(),
-                    detail: "Ни служба обхода, ни анлокер не могут соединиться с серверами в \
-                             интернете. Проверьте подключение. Если интернет есть — антивирус \
-                             или файрвол мог заблокировать обе программы: добавьте их в \
-                             исключения."
+                    title: "No internet connection".into(),
+                    detail: "Neither the bypass service nor the unlocker can connect to servers on the \
+                             internet. Check your connection. If internet access works, antivirus \
+                             or a firewall may have blocked both programs: add them to your \
+                             exclusions."
                         .into(),
                     action: None,
                 }
@@ -652,8 +652,8 @@ pub fn headline(f: &Facts) -> Headline {
         let apps = f.paid_restart_needed.join(", ");
         return Headline {
             tone: Tone::Action,
-            title: format!("Требуется перезапуск {apps}"),
-            detail: format!("Требуется перезапуск {apps} для активации режима PAID."),
+            title: format!("Restart required for {apps}"),
+            detail: format!("Restart {apps} to activate PAID mode."),
             action: None,
         };
     }
@@ -668,16 +668,16 @@ pub fn headline(f: &Facts) -> Headline {
             .filter(|(err_ago, _)| unanswered(*err_ago))
             .map(|(_, err)| {
                 format!(
-                    " {} ({}, ID {}). Подробности — во вкладке «Журнал».",
+                    " {} ({}, ID {}). See the Log tab for details.",
                     err.summary, err.host, err.conn_id
                 )
             })
             .unwrap_or_default();
         return Headline {
             tone: Tone::Action,
-            title: "Запрос к модели оборвался".into(),
+            title: "The model request was interrupted".into(),
             detail: format!(
-                "Antigravity потерял соединение {}.{extra} Отправьте сообщение ещё раз, чтобы проверить подключение.",
+                "Antigravity lost its connection {}.{extra} Send your message again to check the connection.",
                 ago_text(ago)
             ),
             action: None,
@@ -691,9 +691,9 @@ pub fn headline(f: &Facts) -> Headline {
     {
         return Headline {
             tone: Tone::Action,
-            title: "Сбой сервера PAID".into(),
+            title: "PAID server failure".into(),
             detail: format!(
-                "{} ({}, ID {}) — {}. Подробности — во вкладке «Журнал».",
+                "{} ({}, ID {}) — {}. See the Log tab for details.",
                 err.summary,
                 err.host,
                 err.conn_id,
@@ -711,7 +711,7 @@ pub fn headline(f: &Facts) -> Headline {
     };
     if refused_last {
         // With the door shut, Antigravity's calls go around the bypass: that
-        // is the cause, and «Чиним» would promise a fix the relay cannot make.
+        // is the cause, and «Fixing» would promise a fix the relay cannot make.
         if let Some(b) = &f.door_blocked {
             return blocked(b, &f.relay_exe);
         }
@@ -719,18 +719,18 @@ pub fn headline(f: &Facts) -> Headline {
         let via_free = f.answered.as_ref().is_some_and(Answered::via_free);
         let suggest_free = !via_free && !f.free_active && !f.paid_antigravity;
         let free_hint = if suggest_free {
-            " Рекомендуется получить лицензию FREE — через неё обход работает стабильнее."
+            " A FREE license is recommended for a more reliable bypass."
         } else {
             ""
         };
         if ago > FIXING_FOR {
             return Headline {
                 tone: Tone::Wait,
-                title: "Нужна проверка".into(),
+                title: "Check required".into(),
                 detail: format!(
-                    "Последний раз была ошибка 400 — {}, и после неё модель не отвечала. \
-                     Напишите что-нибудь в Antigravity: если ошибка повторится, обход её поймает \
-                     и сам сменит путь.{free_hint}",
+                    "The last attempt returned error 400 — {}, and no model has responded since. \
+                     Send a message in Antigravity: if the error occurs again, the bypass will detect it \
+                     and automatically switch routes.{free_hint}",
                     ago_text(ago)
                 ),
                 action: None,
@@ -739,23 +739,24 @@ pub fn headline(f: &Facts) -> Headline {
         if lines >= STUCK_LINES {
             let detail = if via_free {
                 format!(
-                    "Последняя — {}. Ошибка 400 получена через маршрут FREE — перезапустите \
-                     Antigravity и отправьте сообщение ещё раз. Не помогло — {}",
+                    "Most recent error: {}. Error 400 came through the FREE route. Restart \
+                     Antigravity and send your message again. If that does not help, {}",
                     ago_text(ago),
                     super::report::when_stuck()
                 )
             } else {
                 format!(
-                    "Последняя — {}. Обход перебирает пути сам, но ни один пока не сработал.{free_hint} \
-                     Если у вас включён VPN или прокси, попробуйте выключить его или сменить сервер, \
-                     и отправьте сообщение ещё раз. Не помогло — {}",
+                    "Most recent error: {}. The bypass tries routes automatically, but none has \
+                     worked yet.{free_hint} \
+                     If you use a VPN or proxy, try turning it off or changing its server, \
+                     then send your message again. If that does not help, {}",
                     ago_text(ago),
                     super::report::when_stuck()
                 )
             };
             return Headline {
                 tone: Tone::Action,
-                title: "Ошибка 400 повторяется".into(),
+                title: "Error 400 keeps recurring".into(),
                 detail,
                 action: None,
             };
@@ -764,36 +765,36 @@ pub fn headline(f: &Facts) -> Headline {
             Some(a) if a.via_free() => {
                 if !a.acted.is_empty() {
                     format!(
-                        "Ошибка 400 — {}. {}. Перезапустите Antigravity и отправьте сообщение ещё раз.",
+                        "Error 400 — {}. {}. Restart Antigravity and send your message again.",
                         ago_text(ago),
                         capitalise(&a.acted)
                     )
                 } else {
                     format!(
-                        "Ошибка 400 — {} (маршрут FREE). Перезапустите Antigravity и отправьте сообщение ещё раз.",
+                        "Error 400 — {} (FREE route). Restart Antigravity and send your message again.",
                         ago_text(ago)
                     )
                 }
             }
             Some(a) if a.bypassed => format!(
-                "Ошибка 400 — {}. Antigravity обратился к Google мимо обхода; через минуту его \
-                 запросы пойдут через обход. Отправьте сообщение ещё раз — не помогло, \
-                 перезапустите Antigravity.{free_hint}",
+                "Error 400 — {}. Antigravity contacted Google outside the bypass; within a minute its \
+                 requests will go through the bypass. Send your message again — if that does not help, \
+                 restart Antigravity.{free_hint}",
                 ago_text(ago)
             ),
             Some(a) if !a.acted.is_empty() => format!(
-                "Ошибка 400 — {}. {}. Отправьте сообщение ещё раз.{free_hint}",
+                "Error 400 — {}. {}. Send your message again.{free_hint}",
                 ago_text(ago),
                 capitalise(&a.acted)
             ),
             _ => format!(
-                "Ошибка 400 — {}. Обход её видит и перестраивается. Отправьте сообщение ещё раз.{free_hint}",
+                "Error 400 — {}. The bypass detected it and is adjusting. Send your message again.{free_hint}",
                 ago_text(ago)
             ),
         };
         return Headline {
             tone: Tone::Fixing,
-            title: "Чиним".into(),
+            title: "Fixing".into(),
             detail,
             action: None,
         };
@@ -804,12 +805,12 @@ pub fn headline(f: &Facts) -> Headline {
             .route
             .as_deref()
             .filter(|r| !r.is_empty())
-            .map(|r| format!(" · путь: {r}"))
+            .map(|r| format!(" · path: {r}"))
             .unwrap_or_default();
         return Headline {
             tone: Tone::Ok,
-            title: "Работает".into(),
-            detail: format!("Модель ответила {}{route}.", ago_text(ago)),
+            title: "Working".into(),
+            detail: format!("The model responded {}{route}.", ago_text(ago)),
             action: None,
         };
     }
@@ -817,17 +818,17 @@ pub fn headline(f: &Facts) -> Headline {
     if !f.relay_reporting {
         return Headline {
             tone: Tone::Wait,
-            title: "Служба запускается".into(),
-            detail: "Это занимает до минуты. Потом напишите что-нибудь в Antigravity.".into(),
+            title: "Service is starting".into(),
+            detail: "This takes up to a minute. Then send a message in Antigravity.".into(),
             action: None,
         };
     }
 
     Headline {
         tone: Tone::Wait,
-        title: "Всё включено".into(),
-        detail: "Напишите что-нибудь в чат Antigravity — здесь появится подтверждение, что модель \
-                 ответила."
+        title: "Everything is enabled".into(),
+        detail: "Send a message in Antigravity chat — confirmation will appear here when the model \
+                 responds."
             .into(),
         action: None,
     }
@@ -841,41 +842,34 @@ fn capitalise(s: &str) -> String {
     }
 }
 
-/// «только что», «22 секунды назад», «3 минуты назад», «2 часа назад».
+/// «just now», «22 seconds ago», «3 minutes ago», «2 hours ago».
 pub fn ago_text(d: Duration) -> String {
     let secs = d.as_secs();
     if secs < 15 {
-        return "только что".to_string();
+        return "just now".to_string();
     }
     if secs < 60 {
         return format!(
-            "{} {} назад",
+            "{} {} ago",
             secs,
-            plural(secs, "секунду", "секунды", "секунд")
+            plural(secs, "second", "seconds")
         );
     }
     let mins = secs / 60;
     if mins < 60 {
         return format!(
-            "{} {} назад",
+            "{} {} ago",
             mins,
-            plural(mins, "минуту", "минуты", "минут")
+            plural(mins, "minute", "minutes")
         );
     }
     let hours = mins / 60;
-    format!("{} {} назад", hours, plural(hours, "час", "часа", "часов"))
+    format!("{} {} ago", hours, plural(hours, "hour", "hours"))
 }
 
-/// Russian counts in three forms.
-pub fn plural(n: u64, one: &'static str, few: &'static str, many: &'static str) -> &'static str {
-    if n % 100 / 10 == 1 {
-        return many;
-    }
-    match n % 10 {
-        1 => one,
-        2..=4 => few,
-        _ => many,
-    }
+/// Return the English singular or plural form.
+pub fn plural(n: u64, one: &'static str, many: &'static str) -> &'static str {
+    if n == 1 { one } else { many }
 }
 
 #[cfg(test)]
@@ -907,7 +901,7 @@ mod tests {
         let f = Facts {
             refusal: Some((secs(300), 4)),
             answered: Some(Answered {
-                acted: "адреса серверов Google подбираются заново".into(),
+                acted: "selecting Google server addresses again".into(),
                 route: String::new(),
                 bypassed: false,
             }),
@@ -916,7 +910,7 @@ mod tests {
         let h = headline(&f);
         assert_eq!(h.tone, Tone::Fixing);
         assert!(
-            h.detail.contains("Отправьте сообщение ещё раз"),
+            h.detail.contains("Send your message again"),
             "{}",
             h.detail
         );
@@ -927,19 +921,19 @@ mod tests {
         let f = Facts {
             refusal: Some((secs(300), 4)),
             answer: Some(secs(60)),
-            route: Some("встроенный выход".into()),
+            route: Some("built-in exit".into()),
             ..working()
         };
         let h = headline(&f);
         assert_eq!(h.tone, Tone::Ok);
-        assert_eq!(h.title, "Работает");
-        assert!(h.detail.contains("1 минуту назад"), "{}", h.detail);
-        assert!(h.detail.contains("встроенный выход"), "{}", h.detail);
+        assert_eq!(h.title, "Working");
+        assert!(h.detail.contains("1 minute ago"), "{}", h.detail);
+        assert!(h.detail.contains("built-in exit"), "{}", h.detail);
     }
 
     /// Found live: an answer, then a refusal, then quiet. Once the refusal is
     /// older than the fixing window the card must not fall back to the answer
-    /// before it and say «Работает».
+    /// before it and say «Working».
     #[test]
     fn an_old_refusal_after_the_last_answer_asks_for_a_check_not_a_green_card() {
         let f = Facts {
@@ -949,7 +943,7 @@ mod tests {
         };
         let h = headline(&f);
         assert_eq!(h.tone, Tone::Wait);
-        assert_eq!(h.title, "Нужна проверка");
+        assert_eq!(h.title, "Check required");
         // And an answer after that same refusal is working again.
         let f = Facts {
             refusal: Some((secs(13 * 60), 0)),
@@ -973,7 +967,7 @@ mod tests {
     fn set_up_and_unproven_asks_for_a_message_and_claims_nothing() {
         let h = headline(&working());
         assert_eq!(h.tone, Tone::Wait);
-        assert!(!h.detail.contains("работает"), "{}", h.detail);
+        assert!(!h.detail.contains("working"), "{}", h.detail);
         assert_eq!(h.action, None);
     }
 
@@ -990,9 +984,9 @@ mod tests {
         };
         let h = headline(&f);
         assert_eq!(h.tone, Tone::Fixing);
-        assert!(h.detail.contains("мимо обхода"), "{}", h.detail);
+        assert!(h.detail.contains("outside the bypass"), "{}", h.detail);
         assert!(
-            h.detail.contains("перезапустите Antigravity"),
+            h.detail.contains("restart Antigravity"),
             "{}",
             h.detail
         );
@@ -1007,7 +1001,7 @@ mod tests {
         let h = headline(&f);
         assert_eq!(h.tone, Tone::Action);
         assert_eq!(
-            h.detail.contains("Сохранить отчёт"),
+            h.detail.contains("Save report"),
             super::super::report::ENABLED,
             "{}",
             h.detail
@@ -1023,7 +1017,7 @@ mod tests {
         };
         let h = headline(&f);
         assert_eq!(h.action, Some(Action::EnableAll));
-        assert!(h.detail.contains("закроется"), "{}", h.detail);
+        assert!(h.detail.contains("will close"), "{}", h.detail);
         // Only the bypass off: nothing gets closed.
         let f = Facts {
             bypass_on: false,
@@ -1031,7 +1025,7 @@ mod tests {
         };
         let h = headline(&f);
         assert_eq!(h.action, Some(Action::EnableAll));
-        assert!(!h.detail.contains("закроется"), "{}", h.detail);
+        assert!(!h.detail.contains("will close"), "{}", h.detail);
     }
 
     #[test]
@@ -1064,7 +1058,7 @@ mod tests {
             relay_outdated: true,
             ..working()
         };
-        assert_eq!(headline(&f).title, "Служба обхода устарела");
+        assert_eq!(headline(&f).title, "Bypass service is outdated");
         // Running, current, and still useless: nothing asks it anything.
         let f = Facts {
             rules: false,
@@ -1072,7 +1066,7 @@ mod tests {
         };
         let h = headline(&f);
         assert_eq!(h.action, Some(Action::Repair));
-        assert_eq!(h.title, "Служба обхода работает не полностью");
+        assert_eq!(h.title, "Bypass service is only partially working");
     }
 
     #[test]
@@ -1089,31 +1083,31 @@ mod tests {
     }
 
     #[test]
-    fn russian_counts_in_three_forms() {
-        let minutes = |n| plural(n, "минуту", "минуты", "минут");
-        assert_eq!(minutes(1), "минуту");
-        assert_eq!(minutes(2), "минуты");
-        assert_eq!(minutes(5), "минут");
-        assert_eq!(minutes(11), "минут");
-        assert_eq!(minutes(21), "минуту");
-        assert_eq!(minutes(22), "минуты");
-        assert_eq!(minutes(0), "минут");
+    fn english_plural_forms() {
+        let minutes = |n| plural(n, "minute", "minutes");
+        assert_eq!(minutes(1), "minute");
+        assert_eq!(minutes(2), "minutes");
+        assert_eq!(minutes(5), "minutes");
+        assert_eq!(minutes(11), "minutes");
+        assert_eq!(minutes(21), "minutes");
+        assert_eq!(minutes(22), "minutes");
+        assert_eq!(minutes(0), "minutes");
     }
 
     #[test]
     fn an_age_reads_as_a_person_would_say_it() {
-        assert_eq!(ago_text(secs(3)), "только что");
-        assert_eq!(ago_text(secs(22)), "22 секунды назад");
-        assert_eq!(ago_text(secs(61)), "1 минуту назад");
-        assert_eq!(ago_text(secs(9 * 60)), "9 минут назад");
-        assert_eq!(ago_text(secs(2 * 3600 + 5)), "2 часа назад");
-        assert_eq!(ago_text(secs(5 * 3600)), "5 часов назад");
+        assert_eq!(ago_text(secs(3)), "just now");
+        assert_eq!(ago_text(secs(22)), "22 seconds ago");
+        assert_eq!(ago_text(secs(61)), "1 minute ago");
+        assert_eq!(ago_text(secs(9 * 60)), "9 minutes ago");
+        assert_eq!(ago_text(secs(2 * 3600 + 5)), "2 hours ago");
+        assert_eq!(ago_text(secs(5 * 3600)), "5 hours ago");
     }
 
     #[test]
     fn an_acronym_stays_an_acronym_and_everything_else_gets_one_capital() {
         assert_eq!(provider_name("dns-ai.ru"), "DNS-AI.ru");
-        assert_eq!(provider_name("свой DNS"), "Свой DNS");
+        assert_eq!(provider_name("custom DNS"), "Custom DNS");
         assert_eq!(provider_name("dns.example"), "DNS.EXAMPLE");
         // Must not panic on a name the pool could grow later.
         assert_eq!(provider_name(""), "");
@@ -1158,7 +1152,7 @@ mod tests {
         };
         let h = headline(&f);
         assert_eq!(h.tone, Tone::Action);
-        assert_eq!(h.title, "Антивирус блокирует обход");
+        assert_eq!(h.title, "Antivirus is blocking the bypass");
         assert!(
             h.detail.contains(r"C:\ProgramData\AGUnlocker\ag_dns.exe"),
             "{}",
@@ -1180,7 +1174,7 @@ mod tests {
         };
         let h = headline(&refused);
         assert_eq!(h.tone, Tone::Action);
-        assert_eq!(h.title, "Порт 443 занят другой программой");
+        assert_eq!(h.title, "Port 443 is held by another program");
         assert!(h.detail.contains("«vmware-hostd.exe»"), "{}", h.detail);
         let answering = Facts {
             answer: Some(secs(5)),
@@ -1199,7 +1193,7 @@ mod tests {
             ..working()
         };
         let h = headline(&f);
-        assert_eq!(h.title, "Windows закрыла порт 443");
+        assert_eq!(h.title, "Windows reserved port 443");
         assert!(h.detail.contains("net stop winnat"), "{}", h.detail);
     }
 
@@ -1213,7 +1207,7 @@ mod tests {
             ..working()
         };
         let h = headline(&blocked);
-        assert_eq!(h.title, "Антивирус или файрвол не пропускает обход");
+        assert_eq!(h.title, "Antivirus or firewall is blocking the bypass");
         assert_eq!(h.action, Some(Action::Repair));
         assert!(exclusion_path(&blocked, &h).is_some());
         let denied = Facts {
@@ -1235,13 +1229,13 @@ mod tests {
             net_ok: Some(false),
             ..working()
         };
-        assert_eq!(headline(&offline).title, "Нет подключения к интернету");
+        assert_eq!(headline(&offline).title, "No internet connection");
         let unasked = Facts {
             cut_off: true,
             net_ok: None,
             ..working()
         };
-        assert_eq!(headline(&unasked).title, "Всё включено");
+        assert_eq!(headline(&unasked).title, "Everything is enabled");
     }
 
     /// Google stopped the account: the card says so above everything, red, with
@@ -1288,9 +1282,9 @@ mod tests {
             ..working()
         };
         let h = headline(&busy);
-        assert_eq!(h.title, "Серверы Google перегружены");
+        assert_eq!(h.title, "Google servers are overloaded");
         assert!(h.detail.contains("gemini-3.8-flash-high"), "{}", h.detail);
-        assert!(h.detail.contains("другую"), "{}", h.detail);
+        assert!(h.detail.contains("another model"), "{}", h.detail);
 
         let answered = Facts {
             overloaded: Some((
@@ -1301,7 +1295,7 @@ mod tests {
             answer: Some(secs(10)),
             ..working()
         };
-        assert_ne!(headline(&answered).title, "Серверы Google перегружены");
+        assert_ne!(headline(&answered).title, "Google servers are overloaded");
 
         let refused_after = Facts {
             overloaded: Some((
@@ -1312,7 +1306,7 @@ mod tests {
             refusal: Some((secs(30), 4)),
             ..working()
         };
-        assert_ne!(headline(&refused_after).title, "Серверы Google перегружены");
+        assert_ne!(headline(&refused_after).title, "Google servers are overloaded");
     }
 
     #[test]
@@ -1323,21 +1317,21 @@ mod tests {
             ..working()
         };
         let h = headline(&quota);
-        assert_eq!(h.title, "Закончился лимит токенов");
+        assert_eq!(h.title, "Token limit reached");
         assert!(h.detail.contains("429"), "{}", h.detail);
-        assert!(h.detail.contains("лимит токенов"), "{}", h.detail);
+        assert!(h.detail.contains("token or credit limit"), "{}", h.detail);
 
         let answered = Facts {
             answer: Some(secs(10)),
             ..quota.clone()
         };
-        assert_ne!(headline(&answered).title, "Закончился лимит токенов");
+        assert_ne!(headline(&answered).title, "Token limit reached");
 
         let refused_after = Facts {
             refusal: Some((secs(20), 4)),
             ..quota
         };
-        assert_ne!(headline(&refused_after).title, "Закончился лимит токенов");
+        assert_ne!(headline(&refused_after).title, "Token limit reached");
     }
 
     #[test]
@@ -1347,7 +1341,7 @@ mod tests {
             dropped: Some(secs(30)),
             ..working()
         };
-        assert_eq!(headline(&f).title, "Запрос к модели оборвался");
+        assert_eq!(headline(&f).title, "The model request was interrupted");
         f.answer = Some(secs(5));
         assert_eq!(headline(&f).tone, Tone::Ok);
     }
@@ -1361,8 +1355,8 @@ mod tests {
             ..working()
         };
         let h = headline(&bad);
-        assert_eq!(h.title, "Antigravity нужно перезайти в аккаунт");
-        assert!(h.detail.contains("Выйдите"), "{}", h.detail);
+        assert_eq!(h.title, "Antigravity needs you to sign in again");
+        assert!(h.detail.contains("Sign out"), "{}", h.detail);
 
         let once = Facts {
             unauthorized: Some((secs(30), 1)),
@@ -1387,7 +1381,7 @@ mod tests {
             stage: "pre_connect_status".into(),
             status: 503,
             reason: "store_timeout".into(),
-            summary: "Сбой проверки лицензии на Витрине (503)".into(),
+            summary: "Store license check failed (503)".into(),
         };
         let f_only = Facts {
             paid_error: Some((secs(15), err.clone())),
@@ -1396,9 +1390,13 @@ mod tests {
         };
         let h_only = headline(&f_only);
         assert_eq!(h_only.tone, Tone::Action);
-        assert_eq!(h_only.title, "Сбой сервера PAID");
+        assert_eq!(h_only.title, "PAID server failure");
         assert!(h_only.detail.contains("c778899"), "{}", h_only.detail);
-        assert!(h_only.detail.contains("Витрине (503)"), "{}", h_only.detail);
+        assert!(
+            h_only.detail.contains("Store license check failed (503)"),
+            "{}",
+            h_only.detail
+        );
 
         let f_drop = Facts {
             dropped: Some(secs(10)),
@@ -1407,9 +1405,9 @@ mod tests {
             ..working()
         };
         let h_drop = headline(&f_drop);
-        assert_eq!(h_drop.title, "Запрос к модели оборвался");
+        assert_eq!(h_drop.title, "The model request was interrupted");
         assert!(h_drop.detail.contains("c778899"), "{}", h_drop.detail);
-        assert!(h_drop.detail.contains("Журнал"), "{}", h_drop.detail);
+        assert!(h_drop.detail.contains("Log"), "{}", h_drop.detail);
 
         let recovered = Facts {
             answer: Some(secs(2)),
@@ -1492,7 +1490,7 @@ mod tests {
         let fixing_no_free = Facts {
             refusal: Some((secs(20), 4)),
             answered: Some(Answered {
-                acted: "маршрут «встроенный выход» отложен на 5 мин".into(),
+                acted: "built-in exit route deferred for 5 min".into(),
                 route: crate::routes::Kind::Exits.label().into(),
                 bypassed: false,
             }),
@@ -1502,12 +1500,14 @@ mod tests {
         let h_fixing = headline(&fixing_no_free);
         assert_eq!(h_fixing.tone, Tone::Fixing);
         assert!(
-            h_fixing.detail.contains("получить лицензию FREE"),
+            h_fixing
+                .detail
+                .contains("A FREE license is recommended"),
             "{}",
             h_fixing.detail
         );
         assert!(
-            !h_fixing.detail.contains("Перезапустите Antigravity"),
+            !h_fixing.detail.contains("Restart Antigravity"),
             "{}",
             h_fixing.detail
         );
@@ -1519,7 +1519,7 @@ mod tests {
         let h_stuck = headline(&stuck_no_free);
         assert_eq!(h_stuck.tone, Tone::Action);
         assert!(
-            h_stuck.detail.contains("получить лицензию FREE"),
+            h_stuck.detail.contains("A FREE license is recommended"),
             "{}",
             h_stuck.detail
         );
@@ -1553,7 +1553,7 @@ mod tests {
         let fixing_free = Facts {
             refusal: Some((secs(15), 4)),
             answered: Some(Answered {
-                acted: "маршрут «прокси из группы» отложен на 5 мин".into(),
+                acted: "group proxy route deferred for 5 min".into(),
                 route: free_route.clone(),
                 bypassed: false,
             }),
@@ -1563,12 +1563,12 @@ mod tests {
         let h_fixing = headline(&fixing_free);
         assert_eq!(h_fixing.tone, Tone::Fixing);
         assert!(
-            h_fixing.detail.contains("Перезапустите Antigravity"),
+            h_fixing.detail.contains("Restart Antigravity"),
             "{}",
             h_fixing.detail
         );
         assert!(
-            !h_fixing.detail.contains("получить лицензию FREE"),
+            !h_fixing.detail.contains("A FREE license is recommended"),
             "{}",
             h_fixing.detail
         );
@@ -1583,7 +1583,7 @@ mod tests {
         };
         let h_no_acted = headline(&fixing_free_no_acted);
         assert!(
-            h_no_acted.detail.contains("Перезапустите Antigravity"),
+            h_no_acted.detail.contains("Restart Antigravity"),
             "{}",
             h_no_acted.detail
         );
@@ -1595,12 +1595,12 @@ mod tests {
         let h_stuck = headline(&stuck_free);
         assert_eq!(h_stuck.tone, Tone::Action);
         assert!(
-            h_stuck.detail.contains("перезапустите Antigravity"),
+            h_stuck.detail.contains("Restart Antigravity"),
             "{}",
             h_stuck.detail
         );
         assert!(
-            !h_stuck.detail.contains("получить лицензию FREE"),
+            !h_stuck.detail.contains("A FREE license is recommended"),
             "{}",
             h_stuck.detail
         );
@@ -1646,7 +1646,7 @@ mod tests {
                 last_400: Some(crate::gate::Episode {
                     at: now.saturating_sub(4),
                     count: 4,
-                    acted: "маршрут отложен".into(),
+                    acted: "route deferred".into(),
                     route: crate::routes::Kind::Group.label().into(),
                     bypassed: false,
                 }),
@@ -1660,8 +1660,8 @@ mod tests {
 
         for inactive in [
             crate::ops::State::Off,
-            crate::ops::State::Partial("отклонён".into()),
-            crate::ops::State::OffNote("отключён".into()),
+            crate::ops::State::Partial("rejected".into()),
+            crate::ops::State::OffNote("disabled".into()),
         ] {
             s.group_proxy = inactive;
             assert!(!Facts::read(&s, &view, Duration::ZERO).free_active);
@@ -1676,8 +1676,8 @@ mod tests {
         };
         let h1 = headline(&f1);
         assert_eq!(h1.tone, Tone::Action);
-        assert_eq!(h1.title, "Требуется перезапуск Antigravity 2.0");
-        assert!(h1.detail.contains("Требуется перезапуск Antigravity 2.0 для активации режима PAID"));
+        assert_eq!(h1.title, "Restart required for Antigravity 2.0");
+        assert!(h1.detail.contains("Restart Antigravity 2.0 to activate PAID mode"));
 
         let f2 = Facts {
             paid_restart_needed: vec!["Antigravity 2.0".into(), "Codex CLI".into()],
@@ -1685,7 +1685,7 @@ mod tests {
         };
         let h2 = headline(&f2);
         assert_eq!(h2.tone, Tone::Action);
-        assert_eq!(h2.title, "Требуется перезапуск Antigravity 2.0, Codex CLI");
+        assert_eq!(h2.title, "Restart required for Antigravity 2.0, Codex CLI");
         assert!(h2.detail.contains("Antigravity 2.0, Codex CLI"));
 
         let f_clear = working();

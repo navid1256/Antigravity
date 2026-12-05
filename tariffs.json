@@ -1,31 +1,31 @@
 {
-  "title": "FREE или PAID?",
-  "intro": "Оба режима решают одну задачу — чтобы ваши инструменты работали стабильно и предсказуемо. Базовый обход остаётся бесплатным для всех, а режим PAID создан для тех случаев, когда нужны выделенные серверы, закреплённый адрес и строгая защита от утечек.",
+  "title": "FREE or PAID?",
+  "intro": "Both modes have the same goal: keeping your tools stable and predictable. The basic bypass remains free for everyone. PAID mode is for cases that need dedicated servers, a reserved exit address, and strict leak protection.",
   "free": {
-    "title": "FREE — бесплатный режим",
-    "subtitle": "Полноценный обход для Antigravity без подписок и привязки карты",
+    "title": "FREE — free mode",
+    "subtitle": "A complete Antigravity bypass with no subscription or payment card required",
     "points": [
-      "Работает в Antigravity 2.0, Antigravity IDE, Antigravity CLI и расширении для VS Code — бесплатно и без ограничений по времени.",
-      "Для FREE используются как серверы, так и десятки отдельных прокси. Поскольку ими ежедневно пользуются [около 13 000 человек](https://t.me/nova_txt/582434/584142), выходные адреса не закрепляются за конкретным пользователем и могут меняться.",
-      "Анлокер сам подбирает рабочий путь с учётом вашей сети или VPN, но из-за общей маршрутизации при переключении сети или сбое VPN отдельные запросы могут кратковременно пойти по системному маршруту."
+      "Works with Antigravity 2.0, Antigravity IDE, Antigravity CLI, and the VS Code extension — free, with no time limit.",
+      "FREE uses both servers and dozens of individual proxies. Since [around 13,000 people](https://t.me/nova_txt/582434/584142) use them daily, exit addresses are shared rather than reserved for a specific user and may change.",
+      "The unlocker selects a working route based on your network or VPN. Because routing is shared, switching networks or a VPN failure can briefly send individual requests over the system route."
     ],
     "support_note": {
-      "prefix": "Если вы хотите поддержать бесплатную инициативу, это можно сделать на странице ",
-      "link_text": "Благодарностей",
-      "suffix": ".",
+      "prefix": "If you would like to support this free initiative, you can do so on the ",
+      "link_text": "thanks",
+      "suffix": " page.",
       "url": "https://nova.gratis/donate/"
     }
   },
   "paid": {
-    "title": "PAID — выделенные серверы и защита от утечек",
-    "subtitle": "Для максимальной стабильности без VPN и защиты реального IP-адреса",
+    "title": "PAID — dedicated servers and leak protection",
+    "subtitle": "For maximum stability without a VPN and protection of your real IP address",
     "points": [
-      "В режиме PAID не используются общие прокси — трафик идёт исключительно через выделенные европейские серверы.",
-      "Выходной адрес закрепляется за вами для повышенной стабильности, даже если вы переключаете VPN или вообще им не пользуетесь.",
-      "На Windows 10+ включается жёсткая фильтрация (WFP), блокирующая прямые запросы и IPv6-утечки — это особенно важно в регионах, где даже единичная утечка реального адреса может привести к отказу или ограничению доступа.",
-      "Помимо всей линейки Antigravity, режим PAID поддерживает приложение Gemini, Claude Code, Claude Desktop и Codex CLI, а лицензия работает сразу на нескольких устройствах. Приложение ChatGPT Desktop пока не поддерживается.",
-      "Режим PAID постепенно расширяет функциональность и охват поддерживаемых IDE без ущерба для режима FREE."
+      "PAID does not use shared proxies; traffic is routed exclusively through dedicated European servers.",
+      "Your exit address is reserved for greater stability, even if you switch VPNs or do not use one.",
+      "On Windows 10 and later, strict filtering (WFP) blocks direct requests and IPv6 leaks. This is especially important in regions where even a single real-address leak could lead to a refusal or restricted access.",
+      "In addition to the Antigravity product family, PAID supports the Gemini app, Claude Code, Claude Desktop, and Codex CLI. A license works across multiple devices. ChatGPT Desktop is not currently supported.",
+      "PAID mode continues to expand its features and supported IDEs without affecting FREE mode."
     ]
   },
-  "outro": "Если режима FREE вам полностью хватает — смело пользуйтесь им, мы продолжаем его поддерживать и развивать. А если нужна повышенная стабильность с закреплённым сервером, работа без VPN или защита от утечек для Antigravity, Gemini, Claude и Codex — подойдёт режим PAID."
+  "outro": "If FREE mode meets your needs, feel free to use it — we will continue to support and improve it. If you need greater stability with a reserved server, operation without a VPN, or leak protection for Antigravity, Gemini, Claude, and Codex, PAID mode may be a better fit."
 }

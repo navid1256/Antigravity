@@ -518,7 +518,7 @@ fn try_own_proxy(mut client: TcpStream, host: &str, port: u16) -> Result<(), Tcp
             // The route's name, never its address: this log goes into the report
             // users paste into a public chat, and the address carries their login
             // and their server. The window shows which proxy it is.
-            crate::dns_forwarder::log_proxy(&format!("свой прокси: {}", why));
+            crate::dns_forwarder::log_proxy(&format!("custom proxy: {}", why));
             upstream::OWN.health.note(false);
             return Err(client);
         }
@@ -528,7 +528,7 @@ fn try_own_proxy(mut client: TcpStream, host: &str, port: u16) -> Result<(), Tcp
         return Ok(());
     }
     routes::note_used(routes::Kind::Own);
-    crate::dns_forwarder::log_proxy(&format!("свой прокси -> {}", host));
+    crate::dns_forwarder::log_proxy(&format!("custom proxy -> {}", host));
     splice(client, upstream_sock);
     Ok(())
 }
@@ -560,7 +560,7 @@ fn try_direct(mut client: TcpStream, host: &str, port: u16) -> Result<(), TcpStr
     let upstream = match connect_gate_direct(host, port, DIRECT_OPEN_BUDGET) {
         Ok(sock) => sock,
         Err(why) => {
-            crate::dns_forwarder::log_proxy(&format!("напрямую {}: {}", host, why));
+            crate::dns_forwarder::log_proxy(&format!("direct {}: {}", host, why));
             return Err(client);
         }
     };
@@ -578,13 +578,13 @@ fn try_direct(mut client: TcpStream, host: &str, port: u16) -> Result<(), TcpStr
 /// Linux too, although it has no DNS layer: the pool is this process's own
 /// code, not the relay's. It used to take the system resolver there, which on
 /// most machines answers with Google itself - the region gate, from a Russian
-/// address - so once the exits and the relay were benched, "напрямую" was a
+/// address - so once the exits and the relay were benched, "direct" was a
 /// route to 400s that the log called «the DNS route».
 fn gate_direct_addrs(host: &str, port: u16) -> Result<(Vec<std::net::SocketAddr>, u32), String> {
     let if_index = crate::net::pin_interface();
     let addrs = crate::dns_route::addresses(host);
     if addrs.is_empty() {
-        return Err("нет проверенных доступных DNS-прокси".into());
+        return Err("no verified DNS proxies are available".into());
     }
     let addrs = addrs
         .into_iter()
@@ -603,7 +603,7 @@ fn connect_gate_direct(host: &str, port: u16, budget: Duration) -> Result<TcpStr
 fn connect_bounded(host: &str, port: u16, budget: Duration) -> Result<TcpStream, String> {
     let addrs: Vec<_> = (host, port)
         .to_socket_addrs()
-        .map_err(|e| format!("имя не разрешается: {}", e))?
+        .map_err(|e| format!("name could not be resolved: {}", e))?
         .collect();
     connect_addrs(addrs, budget, 0)
 }
@@ -617,7 +617,7 @@ fn connect_addrs(
 ) -> Result<TcpStream, String> {
     let deadline = Instant::now() + budget;
     if addrs.is_empty() {
-        return Err("имя не разрешается".to_string());
+        return Err("name could not be resolved".to_string());
     }
     // IPv4 first. Every substituted address is IPv4 - the providers' proxies
     // are - while an AAAA answer for the same name is genuine Google, and on a
@@ -627,7 +627,7 @@ fn connect_addrs(
     // A slice per address, at least a second each, so three addresses get a
     // real attempt inside a four-second budget.
     let slice = (budget / addrs.len().max(1) as u32).max(Duration::from_secs(1));
-    let mut last = "время вышло".to_string();
+    let mut last = "timed out".to_string();
     for addr in addrs {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -638,7 +638,7 @@ fn connect_addrs(
             Err(e) => last = e.to_string(),
         }
     }
-    Err(format!("не подключиться: {}", last))
+    Err(format!("could not connect: {}", last))
 }
 
 /// The user's own VPN as a route: genuine Google, through whatever the routing
@@ -657,7 +657,7 @@ fn try_vpn(mut client: TcpStream, host: &str, port: u16) -> Result<(), TcpStream
     let upstream = match connect_addrs(addrs, DIRECT_OPEN_BUDGET, 0) {
         Ok(sock) => sock,
         Err(why) => {
-            crate::dns_forwarder::log_proxy(&format!("через VPN {}: {}", host, why));
+            crate::dns_forwarder::log_proxy(&format!("via VPN {}: {}", host, why));
             return Err(client);
         }
     };
@@ -871,7 +871,7 @@ fn classify_dns_probe(response: &[u8], latency: Duration) -> Result<crate::dns_r
         let mut parts = line.split_whitespace();
         parts.next().filter(|v| v.starts_with("http/"))?;
         parts.next()?.parse::<u16>().ok()
-    }).ok_or("ответ не похож на HTTP")?;
+    }).ok_or("response is not valid HTTP")?;
     if text.contains("user location is not supported") {
         return Ok(crate::dns_route::Probe::Refused);
     }
@@ -933,7 +933,7 @@ pub fn probe_vpn() {
         Ok(()) => routes::record(routes::Kind::Vpn, started.elapsed()),
         Err(why) => {
             routes::probe_failed(routes::Kind::Vpn);
-            crate::dns_forwarder::log_proxy(&format!("через VPN не отвечает: {}", why));
+            crate::dns_forwarder::log_proxy(&format!("VPN route is not responding: {}", why));
         }
     }
 }
@@ -953,15 +953,15 @@ fn probe_request(mut sock: TcpStream) -> Result<(), String> {
     );
     stream
         .write_all(req.as_bytes())
-        .map_err(|e| format!("рукопожатие: {}", e))?;
+        .map_err(|e| format!("handshake: {}", e))?;
     let mut buf = [0u8; 64];
     let n = stream
         .read(&mut buf)
-        .map_err(|e| format!("ответа нет: {}", e))?;
+        .map_err(|e| format!("no response: {}", e))?;
     if n > 0 && buf.starts_with(b"HTTP/") {
         Ok(())
     } else {
-        Err("ответ не похож на HTTP".to_string())
+        Err("response does not look like HTTP".to_string())
     }
 }
 
@@ -1198,7 +1198,7 @@ fn handshake(
 ) -> Result<(), String> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
-        return Err("таймаут".to_string());
+        return Err("timeout".to_string());
     }
     sock.set_nonblocking(false).ok();
     // The socket timeouts come from the caller's deadline, not from a constant of
@@ -1210,14 +1210,14 @@ fn handshake(
     sock.set_write_timeout(Some(left)).ok();
     while conn.is_handshaking() {
         if Instant::now() >= deadline {
-            return Err("таймаут".to_string());
+            return Err("timeout".to_string());
         }
         if conn.wants_write() {
             conn.write_tls(sock).map_err(|e| e.to_string())?;
         }
         if conn.wants_read() {
             match conn.read_tls(sock) {
-                Ok(0) => return Err("апстрим закрыл соединение".to_string()),
+                Ok(0) => return Err("upstream closed the connection".to_string()),
                 Ok(_) => conn.process_new_packets().map_err(|e| e.to_string())?,
                 Err(e) => return Err(e.to_string()),
             };
@@ -1315,7 +1315,7 @@ fn forward_paid(
     client.set_read_timeout(None).ok();
     if let Ok(peer) = client.try_clone() {
         if let Err(error) = crate::paid::serve(peer, host, port, http, app) {
-            if !error.starts_with("PAID отказ") {
+            if !error.starts_with("PAID refusal") {
                 crate::dns_forwarder::log_proxy(&error);
             }
             client.write_all(RESP_BAD_GATEWAY).ok();
@@ -1432,10 +1432,10 @@ fn serve_gate(client: TcpStream, host: &str, port: u16) {
             }
             return;
         }
-        tried.push("напрямую (резерв)");
+        tried.push("direct (fallback)");
     }
     let tried_text = if tried.is_empty() {
-        "нет доступных маршрутов".to_string()
+        "no routes are available".to_string()
     } else {
         tried.join(", ")
     };
@@ -1445,7 +1445,7 @@ fn serve_gate(client: TcpStream, host: &str, port: u16) {
         None => "unknown",
     };
     crate::dns_forwarder::log_proxy(&format!(
-        "gate {host}: 502 — ни один маршрут не открылся (пробовали: {tried_text}; tunnel={}, vpn_exit={vpn_state})",
+        "gate {host}: 502 — no route connected (tried: {tried_text}; tunnel={}, vpn_exit={vpn_state})",
         crate::net::tunnel_up()
     ));
     client.write_all(RESP_BAD_GATEWAY).ok();
@@ -1508,7 +1508,7 @@ fn bind_from_slot(
             Ok(listener) => {
                 if attempt > 0 {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "порт {} освободился с {}-й попытки",
+                        "port {} became available on attempt {}",
                         first,
                         attempt + 1
                     ));
@@ -1546,7 +1546,7 @@ fn bind_from_slot(
         for other in fallbacks.iter().copied().filter(|p| *p != first) {
             if let Ok(listener) = TcpListener::bind(addr_at(other)) {
                 crate::dns_forwarder::log_proxy(&format!(
-                    "порт {} недоступен ({}) — локальный прокси перенесён на {}",
+                    "port {} is unavailable ({}) — local proxy moved to {}",
                     first, err, other
                 ));
                 adopt_fn(other);
@@ -1571,7 +1571,7 @@ pub fn run(if_index: u32) -> Result<(), String> {
             Ok(listener) => {
                 if said.is_some() {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "локальный прокси поднялся на порту {}",
+                        "local proxy started on port {}",
                         port()
                     ));
                     crate::gate::set_blocker("proxy", None);
@@ -1582,16 +1582,16 @@ pub fn run(if_index: u32) -> Result<(), String> {
                 // Logged when the reason changes, not every minute.
                 if said.as_ref() != Some(&blocker) {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "not started: не занять {} — {} ({})",
+                        "not started: could not bind {} — {} ({})",
                         blocker.addr,
                         blocker.error,
                         match blocker.cause.as_str() {
                             "held" if !blocker.by.is_empty() =>
-                                format!("порт занят программой {}", blocker.by),
-                            "held" => "порт занят другой программой".to_string(),
-                            "reserved" => "порт зарезервирован Windows".to_string(),
-                            "denied" => "доступ запрещён — антивирус или файрвол".to_string(),
-                            _ => "причина не определена".to_string(),
+                                format!("port held by program {}", blocker.by),
+                            "held" => "port held by another program".to_string(),
+                            "reserved" => "port reserved by Windows".to_string(),
+                            "denied" => "access denied — antivirus or firewall".to_string(),
+                            _ => "unknown cause".to_string(),
                         }
                     ));
                     said = Some(blocker.clone());
@@ -1641,7 +1641,7 @@ pub fn run_paid() -> Result<(), String> {
             Ok(listener) => {
                 if said.is_some() {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "локальный прокси PAID поднялся на порту {}",
+                        "local PAID proxy started on port {}",
                         paid_port()
                     ));
                 }
@@ -1655,7 +1655,7 @@ pub fn run_paid() -> Result<(), String> {
                 };
                 if said.as_ref() != Some(&blocker) {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "paid proxy not started: не занять {} — {}",
+                        "paid proxy not started: could not bind {} — {}",
                         blocker.addr, blocker.error
                     ));
                     said = Some(blocker);

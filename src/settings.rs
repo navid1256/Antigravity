@@ -105,7 +105,7 @@ pub struct Settings {
 
     /// The user's own DNS server(s) for the bypass: IPv4 addresses separated by
     /// spaces, commas or semicolons. They join the pool as one more provider
-    /// («свой DNS»): raced with the others, every answer judged against the
+    /// («custom DNS»): raced with the others, every answer judged against the
     /// reference resolver, so a server that does not substitute the gate hosts
     /// costs nothing. Empty means the slot is unused.
     #[serde(default)]
@@ -300,6 +300,18 @@ fn parse(text: &str) -> Option<Settings> {
     let unrecorded = value.get("patch_declined").is_none();
     let group_unrecorded = value.get("group_proxy").is_none();
     let mut s: Settings = serde_json::from_value(value).ok()?;
+    // Provider names are saved in both lists. Preserve the user's choices from
+    // Russian builds when displaying and saving the English name.
+    let legacy_custom_dns = "\u{441}\u{432}\u{43e}\u{439} DNS";
+    for name in s
+        .disabled_providers
+        .iter_mut()
+        .chain(s.provider_order.iter_mut())
+    {
+        if name.eq_ignore_ascii_case(legacy_custom_dns) {
+            *name = "custom DNS".to_string();
+        }
+    }
     if unrecorded {
         s.patch_declined = !s.client_patch;
         s.decline_unrecorded = true;
@@ -623,6 +635,26 @@ mod tests {
         assert_eq!(s.disabled_providers.len(), 1);
         s.set_provider_enabled("dns-ai", true);
         assert!(s.disabled_providers.is_empty());
+    }
+
+    #[test]
+    fn english_provider_names_preserve_choices_from_russian_builds() {
+        let json = r#"{
+            "custom_dns": "77.88.8.8",
+            "disabled_providers": ["\u0441\u0432\u043e\u0439 DNS", "comss.one"],
+            "provider_order": ["comss.one", "\u0441\u0432\u043e\u0439 DNS"]
+        }"#;
+        let mut s = parse(json).expect("loads legacy settings");
+        assert!(!s.provider_enabled("custom DNS"));
+        assert!(!s.provider_enabled("comss.one"));
+        assert_eq!(s.provider_order, vec!["comss.one", "custom DNS"]);
+        assert_eq!(s.custom_dns, "77.88.8.8");
+        s.set_provider_enabled("custom DNS", true);
+        assert_eq!(s.disabled_providers, vec!["comss.one"]);
+        let saved = serde_json::to_string(&s).expect("serializes");
+        let loaded = parse(&saved).expect("loads English settings");
+        assert!(loaded.provider_enabled("custom DNS"));
+        assert_eq!(loaded.provider_order, s.provider_order);
     }
 
     #[test]

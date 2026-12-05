@@ -19,7 +19,7 @@ fn check(status: u32, operation: &str) -> Result<(), String> {
     if status == 0 {
         Ok(())
     } else {
-        Err(format!("Правила PAID (WFP) — {operation}: 0x{status:08X}"))
+        Err(format!("PAID rules (WFP) — {operation}: 0x{status:08X}"))
     }
 }
 

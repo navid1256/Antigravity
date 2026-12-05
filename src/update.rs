@@ -164,7 +164,7 @@ pub fn staging_path_in(directory: &Path) -> Result<PathBuf, String> {
     rustls::crypto::ring::default_provider()
         .secure_random
         .fill(&mut nonce)
-        .map_err(|_| "Не удалось создать временный каталог обновления")?;
+        .map_err(|_| "Could not create a temporary update directory")?;
     Ok(directory.join(format!("ai-unlocker-update-{}", hex::encode(nonce))))
 }
 
@@ -385,7 +385,7 @@ mod tests {
         let sample = r#"{
             "tag_name": "v2.11.0_4",
             "html_url": "https://github.com/confeden/Antigravity/releases/tag/v2.11.0_4",
-            "name": "Релиз v2.11.0_4",
+            "name": "Release v2.11.0_4",
             "draft": false,
             "prerelease": false,
             "published_at": "2026-09-02T19:02:18Z",

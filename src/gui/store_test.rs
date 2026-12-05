@@ -24,7 +24,7 @@ impl Device {
         rustls::crypto::ring::default_provider()
             .secure_random
             .fill(&mut bytes)
-            .map_err(|_| "Не удалось создать тестовый код")?;
+            .map_err(|_| "Could not create the test code")?;
         let number = u64::from_be_bytes(bytes[..8].try_into().expect("8 bytes"));
         let code = (0..12)
             .map(|position| CODE_ALPHABET[((number >> (5 * position)) & 31) as usize] as char)
@@ -74,12 +74,12 @@ impl Activation {
 
     pub(super) fn view(&mut self, ui: &mut egui::Ui) {
         ui.group(|ui| {
-            ui.strong("Тест лицензии AI Unlocker");
+            ui.strong("AI Unlocker test license");
             if self.active {
-                ui.colored_label(super::theme::palette(ui).ok, "Тестовая лицензия активна");
+                ui.colored_label(super::theme::palette(ui).ok, "Test license is active");
                 return;
             }
-            if ui.button("Скопировать тестовый код").clicked() {
+            if ui.button("Copy test code").clicked() {
                 if let Err(reason) = self.copy() {
                     self.note = Some(reason.into());
                 }
@@ -100,11 +100,11 @@ impl Activation {
         }
         let device = self.device.as_ref().expect("generated device");
         if !crate::utils::set_clipboard_text(&device.code) {
-            return Err("Не удалось скопировать тестовый код");
+            return Err("Could not copy the test code");
         }
         self.copied_at = Some(Instant::now());
         self.checked_at = None;
-        self.note = Some("Код скопирован. Вставьте его при оформлении тестового заказа.".into());
+        self.note = Some("Code copied. Paste it when placing the test order.".into());
         Ok(())
     }
 
@@ -121,7 +121,7 @@ impl Activation {
             let result = match rx.try_recv() {
                 Ok(result) => result,
                 Err(TryRecvError::Disconnected) => {
-                    Err("Проверка тестовой лицензии прервалась".into())
+                    Err("Test license check was interrupted".into())
                 }
                 Err(TryRecvError::Empty) => return,
             };
@@ -130,7 +130,7 @@ impl Activation {
                     Ok(active) => {
                         self.active = active;
                         self.registered_copy = Some(*copied);
-                        self.note = Some("Ожидается ручное подтверждение тестового заказа.".into());
+                        self.note = Some("Waiting for manual confirmation of the test order.".into());
                     }
                     Err(reason) => self.note = Some(reason),
                 }
@@ -167,7 +167,7 @@ impl Activation {
             Ok(_) => self.pending = Some((copied, rx)),
             Err(error) => {
                 self.note = Some(format!(
-                    "Не запустилась проверка тестовой лицензии: {error}"
+                    "Could not start the test license check: {error}"
                 ))
             }
         }
@@ -181,7 +181,7 @@ fn check(port: u16, device: &Device, register: bool) -> Result<bool, String> {
     let reply = post(port, "status", device)?;
     reply["active"]
         .as_bool()
-        .ok_or_else(|| "Неизвестный статус тестовой лицензии".into())
+        .ok_or_else(|| "Unknown test license status".into())
 }
 
 fn post(port: u16, action: &str, device: &Device) -> Result<serde_json::Value, String> {
@@ -197,18 +197,18 @@ fn post(port: u16, action: &str, device: &Device) -> Result<serde_json::Value, S
         stream.take(16_384).read_to_end(&mut response)?;
         Ok(response)
     };
-    let reply = read().map_err(|err| format!("Нет связи с тестовой Витриной: {err}"))?;
+    let reply = read().map_err(|err| format!("Could not connect to the test Store: {err}"))?;
     let split = reply
         .windows(4)
         .position(|bytes| bytes == b"\r\n\r\n")
-        .ok_or("Некорректный HTTP-ответ тестовой Витрины")?;
+        .ok_or("Invalid HTTP response from the test Store")?;
     let header = std::str::from_utf8(&reply[..split]).map_err(|err| err.to_string())?;
     let data: serde_json::Value =
         serde_json::from_slice(&reply[split + 4..]).map_err(|err| err.to_string())?;
     if header.split_whitespace().nth(1) != Some("200") {
         return Err(data["error"]
             .as_str()
-            .unwrap_or("Тестовая Витрина отклонила запрос")
+            .unwrap_or("The test Store rejected the request")
             .into());
     }
     Ok(data)

@@ -51,9 +51,9 @@ pub enum Transport {
 
 /// The slot the user fills in by hand. The name is what every switch, the
 /// deny-list and the saved order are keyed by, so it never changes.
-pub const CUSTOM_NAME: &str = "свой DNS";
+pub const CUSTOM_NAME: &str = "custom DNS";
 
-/// One server the user typed into the «свой DNS» slot.
+/// One server the user typed into the «custom DNS» slot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CustomServer {
     /// A plain resolver on UDP:53 - `77.88.8.8`.
@@ -85,7 +85,7 @@ impl CustomServer {
 /// credential or an IPv6 bracket into a place that expects a bare name.
 fn valid_host(host: &str) -> Result<(), String> {
     if host.is_empty() || host.len() > 253 {
-        return Err("пустой адрес сервера".into());
+        return Err("server address is empty".into());
     }
     if !host
         .chars()
@@ -94,14 +94,14 @@ fn valid_host(host: &str) -> Result<(), String> {
         || host.starts_with('-')
         || host.ends_with('-')
     {
-        return Err(format!("«{}» — не адрес сервера", host));
+        return Err(format!("“{}” is not a server address", host));
     }
     if let Ok(ip) = host.parse::<Ipv4Addr>() {
         if ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() {
-            return Err(format!("{} не подходит: это не внешний сервер", host));
+            return Err(format!("{} is not suitable: this is not an external server", host));
         }
     } else if !host.contains('.') {
-        return Err(format!("«{}» — не адрес сервера", host));
+        return Err(format!("“{}” is not a server address", host));
     }
     Ok(())
 }
@@ -123,7 +123,7 @@ pub fn parse_custom_server(token: &str) -> Result<CustomServer, String> {
         };
         let host = match hostport.rsplit_once(':') {
             Some((h, "443")) => h,
-            Some(_) => return Err(format!("{}: для DoH поддерживается только порт 443", token)),
+            Some(_) => return Err(format!("{}: DoH supports port 443 only", token)),
             None => hostport,
         };
         let host = host.to_ascii_lowercase();
@@ -133,7 +133,7 @@ pub fn parse_custom_server(token: &str) -> Result<CustomServer, String> {
                 .chars()
                 .any(|c| c.is_whitespace() || c == '?' || c == '#')
         {
-            return Err(format!("{}: путь DoH указан неверно", token));
+            return Err(format!("{}: invalid DoH path", token));
         }
         return Ok(CustomServer::Doh {
             host,
@@ -151,7 +151,7 @@ pub fn parse_custom_server(token: &str) -> Result<CustomServer, String> {
                 p.parse::<u16>()
                     .ok()
                     .filter(|p| *p != 0)
-                    .ok_or_else(|| format!("{}: неверный порт", token))?,
+                    .ok_or_else(|| format!("{}: invalid port", token))?,
             ),
             None => (rest, 853),
         };
@@ -162,11 +162,11 @@ pub fn parse_custom_server(token: &str) -> Result<CustomServer, String> {
         });
     }
     if lower.starts_with("http://") {
-        return Err(format!("{}: для DoH нужен https://", token));
+        return Err(format!("{}: DoH requires https://", token));
     }
     if lower.contains("://") {
         return Err(format!(
-            "{}: поддерживаются IPv4-адрес, https:// (DoH) и tls:// (DoT)",
+            "{}: supported formats are IPv4, https:// (DoH), and tls:// (DoT)",
             token
         ));
     }
@@ -174,13 +174,13 @@ pub fn parse_custom_server(token: &str) -> Result<CustomServer, String> {
         Ok(ip) => {
             if ip.is_loopback() || ip.is_unspecified() || ip.is_multicast() {
                 // The relay itself listens on 127.0.0.53: pointing it at itself loops.
-                Err(format!("{} не подходит: это не внешний сервер", token))
+                Err(format!("{} is not suitable: this is not an external server", token))
             } else {
                 Ok(CustomServer::Udp(ip))
             }
         }
         Err(_) => Err(format!(
-            "{}: нужен IPv4-адрес, https://… (DoH) или tls://… (DoT)",
+            "{}: enter an IPv4 address, https://… (DoH), or tls://… (DoT)",
             token
         )),
     }
@@ -204,7 +204,7 @@ pub fn parse_custom_dns(text: &str) -> Result<Vec<CustomServer>, String> {
         }
     }
     if out.len() > 8 {
-        return Err("Слишком много серверов — не больше 8.".into());
+        return Err("Too many servers — 8 maximum.".into());
     }
     Ok(out)
 }
@@ -309,7 +309,7 @@ fn ask_custom(
     Some(reply)
 }
 
-/// Whether the «свой DNS» slot is empty. Without anything in it the slot is not
+/// Whether the «custom DNS» slot is empty. Without anything in it the slot is not
 /// a provider at all: nothing to ask.
 fn custom_is_empty() -> bool {
     custom_dns_servers().is_empty()
@@ -843,7 +843,7 @@ fn maybe_refresh_dns_ai_endpoints() {
                 });
                 if changed {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "DNS-AI: обновлены адреса (serial={}, count={})",
+                        "DNS-AI: addresses updated (serial={}, count={})",
                         serial,
                         state.addrs.len()
                     ));
@@ -852,7 +852,7 @@ fn maybe_refresh_dns_ai_endpoints() {
             Err(why) => {
                 state.next_attempt_at = Some(Instant::now() + DNS_AI_RETRY_COOLDOWN);
                 crate::dns_forwarder::log_proxy(&format!(
-                    "DNS-AI: не удалось обновить список адресов ({})",
+                    "DNS-AI: could not update the address list ({})",
                     why
                 ));
             }
@@ -2564,17 +2564,17 @@ pub fn genuine_a(name: &str) -> Vec<Ipv4Addr> {
             }
             if out.is_empty() {
                 crate::dns_forwarder::log_proxy(&format!(
-                    "DNS genuine {key}: не разрешается по умолчанию ({why}) и через if{pin}"
+                    "DNS genuine {key}: resolution failed by default ({why}) and through if{pin}"
                 ));
             } else {
                 crate::dns_forwarder::log_proxy(&format!(
-                    "DNS genuine {key}: по умолчанию пусто ({why}) — получено через if{pin} ({} IP)",
+                    "DNS genuine {key}: empty by default ({why}) — resolved through if{pin} ({} IPs)",
                     out.len()
                 ));
             }
         } else {
             crate::dns_forwarder::log_proxy(&format!(
-                "DNS genuine {key}: не разрешается ({why})"
+                "DNS genuine {key}: resolution failed ({why})"
             ));
         }
     }
@@ -2611,17 +2611,17 @@ fn describe_genuine_miss(rejected: &[Ipv4Addr], last_err: Option<&str>) -> Strin
             let o = ip.octets();
             o[0] == 198 && (18..20).contains(&o[1])
         }) {
-            return format!("FakeIP/непубличный ответ [{joined}]");
+            return format!("FakeIP/non-public response [{joined}]");
         }
         if rejected.iter().any(Ipv4Addr::is_loopback) {
             return format!("loopback [{joined}]");
         }
-        return format!("непубличный ответ [{joined}]");
+        return format!("non-public response [{joined}]");
     }
     last_err
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or("пустой ответ")
+        .unwrap_or("empty response")
         .to_string()
 }
 
@@ -2942,7 +2942,7 @@ mod tests {
     /// says stand down, and the force expires on its own.
     #[test]
     fn the_vpn_flag_defaults_to_off_and_round_trips() {
-        assert!(!vpn_is_active(), "должно быть выключено по умолчанию");
+        assert!(!vpn_is_active(), "expected to be off by default");
         set_vpn_active(true);
         assert!(vpn_is_active());
 
@@ -3274,7 +3274,7 @@ mod tests {
             for (idx, p) in PROVIDERS.iter().enumerate() {
                 let known = known_proxy_addrs(idx);
                 match ask_provider(p, &query, 0, QUERY_TIMEOUT) {
-                    None => println!("  {:<12} нет ответа", p.name),
+                    None => println!("  {:<12} no response", p.name),
                     Some(reply) => {
                         let addrs = dns_client::answer_addrs(&reply);
                         // Wire counts alongside the parsed addresses: an empty
@@ -3297,7 +3297,7 @@ mod tests {
                             addrs,
                             classify(&addrs, &reference, &known),
                             if known.is_empty() {
-                                "исключён (прокси-набор не выучен)".to_string()
+                                "excluded (proxy address set not learned)".to_string()
                             } else {
                                 format!("{:?}", classify(&addrs, &reference, &known))
                             }
@@ -3735,7 +3735,7 @@ mod tests {
     fn genuine_miss_describes_fakeip_loopback_stub_and_error() {
         assert_eq!(
             describe_genuine_miss(&[Ipv4Addr::new(198, 18, 0, 15)], None),
-            "FakeIP/непубличный ответ [198.18.0.15]"
+            "FakeIP/non-public response [198.18.0.15]"
         );
         assert_eq!(
             describe_genuine_miss(&[Ipv4Addr::new(127, 65, 71, 1)], None),
@@ -3743,12 +3743,12 @@ mod tests {
         );
         assert_eq!(
             describe_genuine_miss(&[Ipv4Addr::new(8, 6, 112, 0)], None),
-            "непубличный ответ [8.6.112.0]"
+            "non-public response [8.6.112.0]"
         );
         assert_eq!(
-            describe_genuine_miss(&[], Some("резолвер не ответил")),
-            "резолвер не ответил"
+            describe_genuine_miss(&[], Some("resolver did not respond")),
+            "resolver did not respond"
         );
-        assert_eq!(describe_genuine_miss(&[], None), "пустой ответ");
+        assert_eq!(describe_genuine_miss(&[], None), "empty response");
     }
 }

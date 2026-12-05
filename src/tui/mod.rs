@@ -80,12 +80,12 @@ pub fn run(note: Option<String>) -> Result<(), String> {
         std::panic::set_hook(Box::new(|info| {
             crate::utils::message_box(
                 crate::APP_NAME,
-                &format!("Программа аварийно завершилась.\n\n{info}"),
+                &format!("The program crashed.\n\n{info}"),
             );
         }));
     }
 
-    let mut terminal = ratatui::try_init().map_err(|e| format!("терминал недоступен: {e}"))?;
+    let mut terminal = ratatui::try_init().map_err(|e| format!("terminal unavailable: {e}"))?;
     // Bracketed paste makes a pasted key one event instead of 25 keystrokes.
     // Windows' console has no such mode; there a paste arrives as keys, which
     // the key field takes just as well.
@@ -127,7 +127,7 @@ enum Row {
     /// The bypass master switch (`ops::bypass_order`).
     Bypass,
     Install(usize),
-    /// The fold over «Настройки для опытных».
+    /// The fold over «Advanced settings».
     Advanced,
     Provider(usize),
     OwnProxyText,
@@ -188,8 +188,8 @@ impl App {
                 log.push((
                     Level::Warn,
                     format!(
-                        "Запущено через sudo: Antigravity ищется в домашней папке root, а не {user}. \
-                         Запустите без sudo — права root не нужны."
+                        "Started with sudo: looking for Antigravity in root's home folder instead of {user}. \
+                         Run without sudo — root privileges are not required."
                     ),
                 ));
             }
@@ -226,13 +226,13 @@ impl App {
             if dirty || drawn_at.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
                 terminal
                     .draw(|f| self.draw(f))
-                    .map_err(|e| format!("терминал: {e}"))?;
+                    .map_err(|e| format!("terminal: {e}"))?;
                 drawn_at = Some(Instant::now());
                 dirty = false;
             }
-            if event::poll(Duration::from_millis(200)).map_err(|e| format!("терминал: {e}"))?
+            if event::poll(Duration::from_millis(200)).map_err(|e| format!("terminal: {e}"))?
             {
-                match event::read().map_err(|e| format!("терминал: {e}"))? {
+                match event::read().map_err(|e| format!("terminal: {e}"))? {
                     // Windows reports releases too; only a press is a keystroke.
                     TermEvent::Key(k) if k.kind != KeyEventKind::Release => self.on_key(k),
                     TermEvent::Paste(text) => self.on_paste(&text),
@@ -359,7 +359,7 @@ impl App {
                     None => {
                         self.input = Some(Input::Path {
                             text,
-                            error: Some("По этому пути установка Antigravity не найдена.".into()),
+                            error: Some("No Antigravity installation was found at this path.".into()),
                         })
                     }
                 }
@@ -439,8 +439,8 @@ impl App {
                     self.activate(row);
                 }
             }
-            // Only what the card offers right now, as in the window: «Включить
-            // всё» closes Antigravity, and neither belongs to a stray keystroke
+            // Only what the card offers right now, as in the window: «Enable
+            // all» closes Antigravity, and neither belongs to a stray keystroke
             // when the card says there is nothing to do.
             KeyCode::Char('a') => self.act_if_offered(Action::EnableAll),
             KeyCode::Char('r') => self.act_if_offered(Action::Repair),
@@ -462,7 +462,7 @@ impl App {
 
     fn busy_refusal(&mut self) -> bool {
         if let Some(what) = self.busy.clone() {
-            self.toast(format!("Подождите — идёт: {what}"));
+            self.toast(format!("Please wait — in progress: {what}"));
             return true;
         }
         false
@@ -481,7 +481,7 @@ impl App {
                     .map(|s| s.get(cap).clone())
                     .unwrap_or(State::Off);
                 if let State::Blocked(why) = &state {
-                    self.toast(format!("Не включается: {why}"));
+                    self.toast(format!("Could not enable: {why}"));
                     return;
                 }
                 if cap == Cap::OwnProxy
@@ -523,7 +523,7 @@ impl App {
                 }
                 if let Some(p) = self.status.as_ref().and_then(|s| s.providers.get(i)) {
                     if !p.available {
-                        self.toast("Свой DNS не задан — добавьте сервер в поле ниже.");
+                        self.toast("Custom DNS is not set — add a server in the field below.");
                         return;
                     }
                     self.worker
@@ -532,16 +532,16 @@ impl App {
             }
             Row::GroupProxyOpenRoom => {
                 crate::utils::open_url("https://t.me/nova_txt/69864");
-                self.toast("Открыто в браузере: https://t.me/nova_txt/69864");
+                self.toast("Opened in browser: https://t.me/nova_txt/69864");
             }
             Row::GroupProxyCopy => {
                 let cmd = format!("/ag+{}", crate::hwid::pc_code());
                 let message = if crate::utils::set_clipboard_text(&cmd) {
-                    "Команда скопирована — вставьте её в Telegram."
+                    "Command copied — paste it into Telegram."
                 } else if copy_to_terminal(&cmd).is_ok() {
-                    "Если вставка не сработает, выделите команду в списке."
+                    "If pasting does not work, select the command in the list."
                 } else {
-                    "Не удалось скопировать — выделите команду в списке."
+                    "Could not copy — select the command in the list."
                 };
                 self.toast(message);
             }
@@ -577,8 +577,8 @@ impl App {
         let offered = self.facts().and_then(|f| status::headline(&f).action);
         match offered {
             Some(a) if a == action => self.act(action),
-            Some(a) => self.toast(format!("Сейчас нужно другое: {}.", a.label())),
-            None => self.toast(format!("«{}» сейчас не нужно.", action.label())),
+            Some(a) => self.toast(format!("A different action is needed now: {}.", a.label())),
+            None => self.toast(format!("«{}» is not needed right now.", action.label())),
         }
     }
 
@@ -595,7 +595,7 @@ impl App {
                     self.quit = true;
                     return;
                 }
-                self.toast("Права администратора не получены.");
+                self.toast("Administrator rights were not granted.");
             }
             // Opened, and also shown: a terminal with no desktop behind it has
             // no browser to open, and the link is then copied from here.
@@ -603,7 +603,7 @@ impl App {
                 if let Some((_, url)) = self.facts().and_then(|f| f.verify) {
                     crate::utils::open_url_as_user(&url);
                     self.toast(format!(
-                        "Если браузер не открылся, откройте ссылку вручную: {url}"
+                        "If the browser did not open, visit this link manually: {url}"
                     ));
                 }
             }
@@ -624,7 +624,7 @@ impl App {
                 let p = p.clone();
                 self.worker.send(Cmd::ForgetPath(p));
             }
-            _ => self.toast("Убрать можно только путь, указанный вручную."),
+            _ => self.toast("Only manually specified paths can be removed."),
         }
     }
 
@@ -663,7 +663,7 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// The window's «Сохранить отчёт». The file is the deliverable - a report
+    /// The window's «Save report». The file is the deliverable - a report
     /// pasted into a chat is a wall of text that arrives truncated - so it goes
     /// to the Desktop, and to the state directory when there is no Desktop to
     /// write to (a server). It is also offered to the terminal (OSC 52: Windows
@@ -681,17 +681,17 @@ impl App {
         let copied = copy_out(&text);
         let msg = match (saved, copied) {
             (Some(path), Copied::Clipboard) => {
-                format!("Отчёт сохранён: {} (и скопирован)", path.display())
+                format!("Report saved: {} (and copied)", path.display())
             }
             (Some(path), Copied::Terminal) => format!(
-                "Отчёт сохранён: {} (и передан терминалу для буфера обмена)",
+                "Report saved: {} (and sent to the terminal for clipboard access)",
                 path.display()
             ),
             (None, Copied::Clipboard) => {
-                "Файл сохранить не удалось — отчёт скопирован в буфер обмена.".to_string()
+                "Could not save the file — report copied to the clipboard.".to_string()
             }
             (None, Copied::Terminal) => {
-                "Файл сохранить не удалось — отчёт передан терминалу для буфера обмена.".to_string()
+                "Could not save the file — report sent to the terminal for clipboard access.".to_string()
             }
         };
         self.toast(msg);
@@ -748,27 +748,27 @@ impl App {
                     .and_then(|s| s.installs.get(i))
                     .is_some_and(|r| r.manual);
                 let full = self.install_path(i).unwrap_or_default();
-                let mut s = "Enter — указать путь вручную".to_string();
+                let mut s = "Enter — specify the path manually".to_string();
                 if manual {
-                    s.push_str(", x — убрать указанный путь");
+                    s.push_str(", x — remove the specified path");
                 }
                 if !full.is_empty() {
                     s.push_str(&format!(". {full}"));
                 }
                 s
             }
-            Row::Advanced => "Детали обхода: DNS-серверы, прокси, выходы.".into(),
-            Row::Provider(_) => "Пробел — включить или выключить сервер, +/- — выше или ниже в списке.".into(),
-            Row::GroupProxyText => "Команда для Telegram и состояние ключа.".into(),
-            Row::GroupProxyOpenRoom => "Открыть Telegram-комнату для получения ключа.".into(),
-            Row::GroupProxyCopy => "Скопировать команду для получения ключа.".into(),
-            Row::GroupProxyPaste => "Вставить полученный ключ (из буфера обмена или в поле ввода).".into(),
-            Row::CustomDnsText => "Enter — задать свой DNS: IPv4, https://… (DoH) или tls://… (DoT) через пробел.".into(),
+            Row::Advanced => "Bypass details: DNS servers, proxies, exits.".into(),
+            Row::Provider(_) => "Space — enable or disable the server; +/- — move up or down the list.".into(),
+            Row::GroupProxyText => "Telegram command and key status.".into(),
+            Row::GroupProxyOpenRoom => "Open the Telegram room to get a key.".into(),
+            Row::GroupProxyCopy => "Copy the command to get a key.".into(),
+            Row::GroupProxyPaste => "Paste the received key (from the clipboard or into the input field).".into(),
+            Row::CustomDnsText => "Enter — set custom DNS: IPv4, https://… (DoH), or tls://… (DoT), separated by spaces.".into(),
             Row::OwnProxyText => {
-                "Enter — изменить адрес: логин:пароль@адрес:порт (или адрес:порт без пароля).".into()
+                "Enter — edit the address: username:password@host:port (or host:port without a password).".into()
             }
             Row::Report => {
-                "Всё, что нужно, чтобы понять, почему Antigravity отвечает или нет — одним текстом для группы.".into()
+                "Everything needed to understand whether Antigravity responds — in one report for the group.".into()
             }
         }
     }
@@ -809,7 +809,7 @@ impl App {
                     (None, _) => (
                         "○",
                         Color::DarkGray,
-                        "не найдено — Enter: указать путь".to_string(),
+                        "not found — Enter: specify path".to_string(),
                     ),
                     (Some(p), patched) => (
                         "●",
@@ -822,9 +822,9 @@ impl App {
                     ),
                 };
                 let tail = match (&r.path, r.patched) {
-                    (Some(_), Some(true)) => " · пропатчен",
-                    (Some(_), Some(false)) => " · не пропатчен",
-                    (Some(_), None) => " · проверяю…",
+                    (Some(_), Some(true)) => " · patched",
+                    (Some(_), Some(false)) => " · not patched",
+                    (Some(_), None) => " · checking…",
                     (None, _) => "",
                 };
                 ListItem::new(Line::from(vec![
@@ -837,7 +837,7 @@ impl App {
             }
             Row::Advanced => ListItem::new(Line::styled(
                 format!(
-                    "{} Настройки для опытных",
+                    "{} Advanced settings",
                     if self.advanced { "▾" } else { "▸" }
                 ),
                 Style::new().fg(Color::Gray),
@@ -853,14 +853,14 @@ impl App {
             Row::GroupProxyText => {
                 let pc = crate::hwid::pc_code();
                 let key_text = if crate::settings::group_key().is_empty() {
-                    "ключа нет"
+                    "no key"
                 } else if crate::group::key_rejected() {
-                    "код перестал работать - получите новый в группе"
+                    "the code stopped working — get a new one in the group"
                 } else {
-                    "ключ есть"
+                    "key is set"
                 };
                 ListItem::new(Line::from(vec![
-                    Span::raw("      Команда: "),
+                    Span::raw("      Command: "),
                     Span::styled(
                         format!("/ag+{pc} - {key_text}"),
                         Style::new().fg(Color::Gray),
@@ -868,44 +868,44 @@ impl App {
                 ]))
             }
             Row::GroupProxyOpenRoom => ListItem::new(Line::from(vec![Span::styled(
-                "      > Открыть комнату группы",
+                "      > Open group chat",
                 Style::new().fg(Color::Cyan),
             )])),
             Row::GroupProxyCopy => ListItem::new(Line::from(vec![Span::styled(
-                "      > Скопировать команду",
+                "      > Copy command",
                 Style::new().fg(Color::Cyan),
             )])),
             Row::GroupProxyPaste => ListItem::new(Line::from(vec![Span::styled(
-                "      > Вставить ключ из буфера",
+                "      > Paste key from clipboard",
                 Style::new().fg(Color::Cyan),
             )])),
             Row::CustomDnsText => {
                 let text = self.custom_dns_text();
                 let shown = if text.is_empty() {
-                    "не задан".to_string()
+                    "is not set".to_string()
                 } else {
                     text
                 };
                 ListItem::new(Line::from(vec![
-                    Span::raw("      Свой DNS: "),
+                    Span::raw("      Custom DNS: "),
                     Span::styled(shown, Style::new().fg(Color::Gray)),
                 ]))
             }
             Row::OwnProxyText => {
                 let text = self.own_proxy_text();
                 let shown = if text.is_empty() {
-                    "не задан".to_string()
+                    "is not set".to_string()
                 } else {
                     text
                 };
                 ListItem::new(Line::from(vec![
-                    Span::raw("      Адрес прокси: "),
+                    Span::raw("      Proxy address: "),
                     Span::styled(shown, Style::new().fg(Color::Gray)),
                 ]))
             }
             Row::Report => ListItem::new(Line::from(vec![
                 Span::styled("⎘ ", Style::new().fg(Color::Cyan)),
-                Span::raw("Сохранить отчёт"),
+                Span::raw("Save report"),
             ])),
         }
     }
@@ -919,7 +919,7 @@ impl App {
         if area.width < MIN_W || area.height < MIN_H {
             f.render_widget(
                 Paragraph::new(format!(
-                    "Окно терминала слишком маленькое: нужно хотя бы {MIN_W}×{MIN_H} (сейчас {}×{}).",
+                    "Terminal window is too small: at least {MIN_W}×{MIN_H} required (currently {}×{}).",
                     area.width, area.height
                 ))
                 .wrap(Wrap { trim: true }),
@@ -938,7 +938,7 @@ impl App {
         if let Some(rel) = &self.update {
             spans.push(Span::styled(
                 format!(
-                    " ⬆ новая версия {}: {} ",
+                    " ⬆ new version {}: {} ",
                     rel.display_version(),
                     update::RELEASES_LATEST_URL
                 ),
@@ -1017,7 +1017,7 @@ impl App {
     fn draw_card(&self, f: &mut Frame, area: Rect, headline: Option<&status::Headline>) {
         let Some(h) = headline else {
             f.render_widget(
-                Paragraph::new("Проверяю систему…").block(Block::new().borders(Borders::ALL)),
+                Paragraph::new("Checking the system…").block(Block::new().borders(Borders::ALL)),
                 area,
             );
             return;
@@ -1054,7 +1054,7 @@ impl App {
     fn draw_journal(&self, f: &mut Frame, area: Rect) {
         let block = Block::new()
             .borders(Borders::TOP)
-            .title(Span::styled(" Журнал ", Style::new().fg(Color::Gray)))
+            .title(Span::styled(" Log ", Style::new().fg(Color::Gray)))
             .border_style(Style::new().fg(Color::DarkGray));
         let inner = block.inner(area);
         f.render_widget(block, area);
@@ -1097,17 +1097,17 @@ impl App {
             self.toast = None;
         }
         let offered = match self.facts().and_then(|f| status::headline(&f).action) {
-            Some(Action::EnableAll) => " · a — включить всё",
-            Some(Action::Repair) => " · r — починить",
-            Some(Action::Verify) => " · v — пройти верификацию",
+            Some(Action::EnableAll) => " · a — enable all",
+            Some(Action::Repair) => " · r — repair",
+            Some(Action::Verify) => " · v — verify account",
             _ => "",
         };
         let report = if crate::gui::report::ENABLED {
-            " · o — отчёт"
+            " · o — report"
         } else {
             ""
         };
-        let keys = format!("↑↓ выбор · Пробел/Enter — вкл/выкл{offered}{report} · q — выход");
+        let keys = format!("↑↓ select · Space/Enter — toggle{offered}{report} · q — quit");
         f.render_widget(
             Paragraph::new(keys).style(Style::new().fg(Color::DarkGray)),
             area,
@@ -1117,28 +1117,28 @@ impl App {
     fn draw_input(&self, f: &mut Frame, area: Rect) {
         let (title, hint, text, error) = match &self.input {
             Some(Input::Path { text, error }) => (
-                " Путь к Antigravity ",
-                "Папка установки Antigravity, IDE или CLI. Можно указать вложенную — корень будет найден сам.",
+                " Path to Antigravity ",
+                "Antigravity, IDE, or CLI installation folder. You can select a subfolder — the root will be found automatically.",
                 text,
                 error.as_deref(),
             ),
             Some(Input::CustomDns { text }) => (
-                " Свой DNS ",
-                "IPv4-адреса DNS-серверов через пробел. Сервер участвует в пуле наравне с остальными, ответ сверяется с эталонным. Пустая строка — убрать.",
+                " Custom DNS ",
+                "IPv4 DNS server addresses separated by spaces. The server joins the same pool as the others; answers are checked against the reference resolver. Leave empty to remove.",
                 text,
                 None,
             ),
             Some(Input::OwnProxy { text }) => (
-                " Свой HTTP-прокси ",
-                "Формат: логин:пароль@адрес:порт — или просто адрес:порт, если пароля нет. \
-                 Например ivan:secret@203.0.113.9:3128. Только HTTP-прокси. \
-                 Пустая строка — убрать прокси.",
+                " Custom HTTP proxy ",
+                "Format: username:password@host:port — or just host:port without a password. \
+                 For example ivan:secret@203.0.113.9:3128. HTTP proxies only. \
+                 Leave empty to remove the proxy.",
                 text,
                 None,
             ),
             Some(Input::GroupKey { text }) => (
-                " Ключ группового прокси ",
-                "Буфер обмена недоступен или пуст. Вставьте ключ сюда (Ctrl+Shift+V или правая кнопка мыши в терминале) или наберите его.",
+                " Group proxy key ",
+                "Clipboard is unavailable or empty. Paste the key here (Ctrl+Shift+V or right-click in the terminal) or type it.",
                 text,
                 None,
             ),
@@ -1173,7 +1173,7 @@ impl App {
             lines.push(Line::styled(e.to_string(), Style::new().fg(Color::Red)));
         }
         lines.push(Line::styled(
-            "Enter — применить · Esc — отмена",
+            "Enter — apply · Esc — cancel",
             Style::new().fg(Color::DarkGray),
         ));
         f.render_widget(Clear, popup);
@@ -1189,7 +1189,7 @@ impl App {
     }
 }
 
-/// One switch as a line: `[вкл ] Title — note`.
+/// One switch as a line: `[ on ] Title — note`.
 fn switch_line(
     indent: &str,
     title: &str,
@@ -1198,9 +1198,9 @@ fn switch_line(
     width: u16,
 ) -> ListItem<'static> {
     let (badge, color) = match state {
-        State::On => ("[вкл ]", Color::Green),
-        State::Partial(_) => ("[вкл~]", Color::Yellow),
-        State::Off | State::OffNote(_) => ("[выкл]", Color::DarkGray),
+        State::On => ("[ on ]", Color::Green),
+        State::Partial(_) => ("[ on~]", Color::Yellow),
+        State::Off | State::OffNote(_) => ("[ off]", Color::DarkGray),
         State::Blocked(_) => ("[ -- ]", Color::Yellow),
     };
     let color = if busy { Color::DarkGray } else { color };
@@ -1354,7 +1354,7 @@ mod console {
             if !attached {
                 FreeConsole();
                 if AllocConsole() == 0 {
-                    return Err("не удалось открыть консоль для терминального режима".into());
+                    return Err("could not open a console for terminal mode".into());
                 }
             }
             // Whatever handles we inherited (none, for a GUI process, or a pipe
@@ -1398,7 +1398,7 @@ mod tests {
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64("ключ".as_bytes()), "0LrQu9GO0Yc=");
+        assert_eq!(base64("\u{43a}\u{43b}\u{44e}\u{447}".as_bytes()), "0LrQu9GO0Yc=");
     }
 
     #[test]
@@ -1408,6 +1408,6 @@ mod tests {
         assert_eq!(wrapped_height("abcdefghijk", 10), 2);
         assert_eq!(wrapped_height("ab\ncd", 10), 2);
         // Cyrillic is one column per letter, not one per byte.
-        assert_eq!(wrapped_height("ключключкл", 10), 1);
+        assert_eq!(wrapped_height("\u{43a}\u{43b}\u{44e}\u{447}\u{43a}\u{43b}\u{44e}\u{447}\u{43a}\u{43b}", 10), 1);
     }
 }

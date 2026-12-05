@@ -87,8 +87,8 @@ pub struct App {
     providers_local: Vec<crate::ops::ProviderRow>,
     /// True between picking a row up and the worker acknowledging the new order.
     providers_reordering: bool,
-    /// When «Добавить анлокер в исключения VPN» last copied the path: the
-    /// button says so for a few seconds.
+    /// When the VPN-exclusion path was last copied: the button says so for a
+    /// few seconds.
     vpn_path_copied: Option<std::time::Instant>,
     path_dialog: Option<String>,
     path_dialog_error: Option<String>,
@@ -347,9 +347,9 @@ impl eframe::App for App {
             }
             Screen::Deactivated => {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading("Анлокер полностью деактивирован");
-                    ui.label("Патчи, обход ошибки 400 и фоновые службы удалены.");
-                    if ui.button("Закрыть").clicked() {
+                    ui.heading("Unlocker fully deactivated");
+                    ui.label("Patches, error 400 bypass, and background services removed.");
+                    if ui.button("Close").clicked() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 });
@@ -412,7 +412,7 @@ pub fn run() -> Result<(), String> {
             Err(e @ eframe::Error::WinitEventLoop(_)) => {
                 renderer::forget();
                 return Err(format!(
-                    "нет доступа к графическому дисплею: {}",
+                    "cannot access the graphical display: {}",
                     without_source_location(&e.to_string())
                 ));
             }
@@ -424,7 +424,7 @@ pub fn run() -> Result<(), String> {
     // says more about this start (a session with no desktop) than about the
     // machine, so the next start gets the whole chain again.
     renderer::forget();
-    Err(format!("не удалось открыть окно ({})", failures.join("; ")))
+    Err(format!("could not open the window ({})", failures.join("; ")))
 }
 
 /// winit's `os error at <file>.rs:<line>: <what>` is for its own developers;

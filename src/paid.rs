@@ -69,13 +69,13 @@ impl LicenseReason {
     pub fn user_message(self) -> Option<&'static str> {
         match self {
             Self::DeviceLimit => Some(
-                "Все места заняты другими устройствами. Активировать этот ПК (отключится самое раннее) или расширить число устройств можно в любое время в Витрине.",
+                "All device slots are in use. Activate this PC (the earliest-connected device will be disconnected) or add more device slots in the Store at any time.",
             ),
             Self::Expired => Some(
-                "Срок действия вашей лицензии PAID закончился. Вы можете продлить её действие на любое число устройств.",
+                "Your PAID license has expired. You can renew it for any number of devices.",
             ),
             Self::Revoked => Some(
-                "Лицензия PAID отозвана. Проверьте статус заказа в личном кабинете Витрины.",
+                "The PAID license was revoked. Check your order status in the Store account.",
             ),
             Self::Unknown => None,
         }
@@ -144,7 +144,7 @@ fn save_license_cache_to(path: &std::path::Path, cache: &LicenseCache) -> Result
     Ok(())
 }
 
-/// Formats a Unix timestamp in Moscow time (UTC+3, fixed offset) as `DD.MM.YYYY HH:MM МСК`.
+/// Formats a Unix timestamp in Moscow time (UTC+3, fixed offset) as `DD.MM.YYYY HH:MM MSK`.
 pub fn format_moscow_expiry(unix_secs: u64) -> String {
     let msk = unix_secs.saturating_add(3 * 3600);
     let days = (msk / 86_400) as i64;
@@ -162,7 +162,7 @@ pub fn format_moscow_expiry(unix_secs: u64) -> String {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = y + if month <= 2 { 1 } else { 0 };
-    format!("{day:02}.{month:02}.{year:04} {hour:02}:{minute:02} МСК")
+    format!("{day:02}.{month:02}.{year:04} {hour:02}:{minute:02} MSK")
 }
 
 impl Device {
@@ -171,7 +171,7 @@ impl Device {
         rustls::crypto::ring::default_provider()
             .secure_random
             .fill(&mut bytes)
-            .map_err(|_| "Не удалось создать код устройства")?;
+            .map_err(|_| "Could not create a device code")?;
         let code = bytes[..12]
             .iter()
             .map(|byte| CODE_ALPHABET[usize::from(byte & 31)] as char)
@@ -192,7 +192,7 @@ impl Device {
 
     pub fn load() -> Result<Self, String> {
         let data =
-            fs::read(Self::path()).map_err(|err| format!("Не найден код устройства: {err}"))?;
+            fs::read(Self::path()).map_err(|err| format!("Device code not found: {err}"))?;
         let device: Self = serde_json::from_slice(&data).map_err(|err| err.to_string())?;
         if device.code.len() != 12
             || !device
@@ -205,7 +205,7 @@ impl Device {
                 .bytes()
                 .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
         {
-            return Err("Сохранённый код устройства повреждён".into());
+            return Err("Saved device code is corrupted".into());
         }
         Ok(device)
     }
@@ -245,7 +245,7 @@ impl Device {
         Ok(License {
             eligible: reply["eligible"]
                 .as_bool()
-                .ok_or("Витрина вернула неизвестный статус")?,
+                .ok_or("The Store returned an unknown status")?,
             started: reply["started"].as_bool().unwrap_or(false),
             expires_at: reply["expires_at"].as_u64(),
             reason,
@@ -265,9 +265,9 @@ impl Device {
         .into_bytes();
         request.extend(body);
         let mut reply = request_gateway(&request, API_REPLY_TIMEOUT)?;
-        let length = reply.length.ok_or("Шлюз не указал размер ответа")?;
+        let length = reply.length.ok_or("Gateway did not provide a response size")?;
         if length > 8192 {
-            return Err("Слишком большой ответ шлюза".into());
+            return Err("Gateway response is too large".into());
         }
         let mut data = vec![0; length];
         reply
@@ -281,7 +281,7 @@ impl Device {
         } else {
             Err(data["error"]
                 .as_str()
-                .unwrap_or("Шлюз отклонил запрос")
+                .unwrap_or("Gateway rejected the request")
                 .into())
         }
     }
@@ -290,12 +290,12 @@ impl Device {
         let pin = normalize_connect_pin(raw_pin)?;
         let addrs: Vec<SocketAddr> = (STOREFRONT_CONNECT_HOST, 443)
             .to_socket_addrs()
-            .map_err(|err| format!("Не удалось найти {STOREFRONT_CONNECT_HOST}: {err}"))?
+            .map_err(|err| format!("Could not resolve {STOREFRONT_CONNECT_HOST}: {err}"))?
             .collect();
         if addrs.is_empty() {
-            return Err(format!("Не удалось найти {STOREFRONT_CONNECT_HOST}"));
+            return Err(format!("Could not resolve {STOREFRONT_CONNECT_HOST}"));
         }
-        let mut last_err = String::from("Не удалось подключиться к Витрине");
+        let mut last_err = String::from("Could not connect to the Store");
         let mut connected = None;
         for addr in addrs {
             match TcpStream::connect_timeout(&addr, Duration::from_secs(10)) {
@@ -303,7 +303,7 @@ impl Device {
                     connected = Some(stream);
                     break;
                 }
-                Err(err) => last_err = format!("Ошибка подключения к Витрине: {err}"),
+                Err(err) => last_err = format!("Could not connect to the Store: {err}"),
             }
         }
         let stream = connected.ok_or(last_err)?;
@@ -333,7 +333,7 @@ impl Device {
         tls.write_all(req.as_bytes())
             .and_then(|()| tls.write_all(&body))
             .and_then(|()| tls.flush())
-            .map_err(|err| format!("Ошибка отправки запроса в Витрину: {err}"))?;
+            .map_err(|err| format!("Could not send request to the Store: {err}"))?;
 
         let mut raw = Vec::with_capacity(4096);
         let mut buf = [0u8; 2048];
@@ -342,7 +342,7 @@ impl Device {
                 Ok(0) => break,
                 Ok(n) => {
                     if raw.len() + n > 16 * 1024 {
-                        return Err("Слишком большой ответ Витрины".into());
+                        return Err("Store response is too large".into());
                     }
                     raw.extend_from_slice(&buf[..n]);
                 }
@@ -354,7 +354,7 @@ impl Device {
                 {
                     break;
                 }
-                Err(err) => return Err(format!("Ошибка чтения ответа Витрины: {err}")),
+                Err(err) => return Err(format!("Could not read the Store response: {err}")),
             }
         }
         parse_connect_http_response(&raw)
@@ -369,7 +369,7 @@ pub fn normalize_connect_pin(raw: &str) -> Result<String, String> {
     if digits.len() == 8 && digits.bytes().all(|b| b.is_ascii_digit()) {
         Ok(digits)
     } else {
-        Err("Код не найден, проверьте корректность (8 цифр)".into())
+        Err("Code not found; check that it contains 8 digits".into())
     }
 }
 
@@ -377,22 +377,22 @@ fn decode_chunked_body(mut src: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     loop {
         let Some(pos) = src.windows(2).position(|w| w == b"\r\n") else {
-            return Err("Некорректный chunked-ответ Витрины".into());
+            return Err("Invalid chunked response from the Store".into());
         };
         let len_line = std::str::from_utf8(&src[..pos])
-            .map_err(|_| "Некорректный chunked-ответ Витрины".to_string())?
+            .map_err(|_| "Invalid chunked response from the Store".to_string())?
             .split(';')
             .next()
             .unwrap_or("")
             .trim();
         let size = usize::from_str_radix(len_line, 16)
-            .map_err(|_| "Некорректный chunked-ответ Витрины".to_string())?;
+            .map_err(|_| "Invalid chunked response from the Store".to_string())?;
         src = &src[pos + 2..];
         if size == 0 {
             return Ok(out);
         }
         if src.len() < size + 2 {
-            return Err("Неполный ответ Витрины".into());
+            return Err("Incomplete response from the Store".into());
         }
         out.extend_from_slice(&src[..size]);
         src = &src[size + 2..];
@@ -401,17 +401,17 @@ fn decode_chunked_body(mut src: &[u8]) -> Result<Vec<u8>, String> {
 
 fn parse_connect_http_response(raw: &[u8]) -> Result<License, String> {
     let Some(split) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
-        return Err("Витрина вернула неполный HTTP-ответ".into());
+        return Err("The Store returned an incomplete HTTP response".into());
     };
     let head = std::str::from_utf8(&raw[..split])
-        .map_err(|_| "Некорректный заголовок ответа Витрины".to_string())?;
+        .map_err(|_| "Invalid header in the Store response".to_string())?;
     let mut lines = head.split("\r\n");
     let status_line = lines.next().unwrap_or("");
     let status: u16 = status_line
         .split_whitespace()
         .nth(1)
         .and_then(|s| s.parse().ok())
-        .ok_or("Витрина вернула неизвестный статус")?;
+        .ok_or("The Store returned an unknown status")?;
     let chunked = lines.any(|line| {
         line.split_once(':').is_some_and(|(k, v)| {
             k.trim().eq_ignore_ascii_case("transfer-encoding")
@@ -425,22 +425,22 @@ fn parse_connect_http_response(raw: &[u8]) -> Result<License, String> {
         raw_body.to_vec()
     };
     let data: serde_json::Value = serde_json::from_slice(&body)
-        .map_err(|_| format!("Витрина вернула некорректный ответ ({status})"))?;
+        .map_err(|_| format!("The Store returned an invalid response ({status})"))?;
     if status == 200 {
         Ok(License {
             eligible: data["eligible"]
                 .as_bool()
-                .ok_or("Витрина вернула неизвестный статус")?,
+                .ok_or("The Store returned an unknown status")?,
             started: data["started"].as_bool().unwrap_or(false),
             expires_at: data["expires_at"].as_u64(),
             reason: None,
         })
     } else if status == 400 || status == 404 {
-        Err("Код не найден, проверьте корректность (8 цифр)".into())
+        Err("Code not found; check that it contains 8 digits".into())
     } else {
         Err(data["error"]
             .as_str()
-            .unwrap_or("Не удалось подключить устройство")
+            .unwrap_or("Could not connect the device")
             .into())
     }
 }
@@ -513,7 +513,7 @@ impl PaidApp {
             Self::AntigravityDesktop => "Antigravity 2.0",
             Self::AntigravityIde => "Antigravity IDE",
             Self::AntigravityCli => "Antigravity CLI",
-            Self::AntigravityVscode => "Antigravity для VS Code",
+            Self::AntigravityVscode => "Antigravity for VS Code",
             Self::ClaudeCode => "Claude Code",
             Self::ClaudeDesktop => "Claude Desktop",
             Self::CodexCli => "Codex CLI",
@@ -558,7 +558,7 @@ impl PaidApp {
 
     pub fn unavailable_reason(self) -> Option<&'static str> {
         match self {
-            Self::ChatGptDesktop => Some("Режим PAID пока недоступен"),
+            Self::ChatGptDesktop => Some("PAID mode is not available yet"),
             _ => None,
         }
     }
@@ -1048,7 +1048,7 @@ fn first_reachable_hops<T>(
             Err(error) => errors.push(format!("{} — {error}", hop.label())),
         }
     }
-    Err(format!("Нет связи с сервером PAID: {}", errors.join(", ")))
+    Err(format!("Could not connect to the PAID server: {}", errors.join(", ")))
 }
 
 fn request_gateway(request: &[u8], reply_timeout: Duration) -> Result<Reply, String> {
@@ -1117,7 +1117,7 @@ fn request_at(
         if isp == 0 {
             return Err(io::Error::new(
                 io::ErrorKind::AddrNotAvailable,
-                "Нет физического интерфейса для связи со шлюзом PAID",
+                "No physical interface is available to connect to the PAID gateway",
             ));
         }
         crate::net::connect(addr, CONNECT_TIMEOUT, isp)?
@@ -1168,12 +1168,12 @@ fn request_on_socket(
     let mut byte = [0];
     while !header.ends_with(b"\r\n\r\n") && header.len() < 8192 {
         stream.read_exact(&mut byte).map_err(|err| {
-            io::Error::new(err.kind(), format!("Ожидание ответа шлюза PAID: {err}"))
+            io::Error::new(err.kind(), format!("Waiting for a response from the PAID gateway: {err}"))
         })?;
         header.push(byte[0]);
     }
     if !header.ends_with(b"\r\n\r\n") {
-        return Err(io::Error::other("Слишком большой заголовок шлюза"));
+        return Err(io::Error::other("Gateway header is too large"));
     }
     socket.set_read_timeout(Some(IO_TIMEOUT))?;
     let text = std::str::from_utf8(&header).map_err(io::Error::other)?;
@@ -1182,7 +1182,7 @@ fn request_on_socket(
         .next()
         .and_then(|line| line.strip_prefix("HTTP/1.1 "))
         .and_then(|tail| tail.split_whitespace().next()?.parse().ok())
-        .ok_or_else(|| io::Error::other("Некорректный статус шлюза"))?;
+        .ok_or_else(|| io::Error::other("Invalid gateway status"))?;
     let mut length = None;
     let mut conn_id = None;
     for line in lines {
@@ -1244,9 +1244,9 @@ pub(crate) fn classify_gateway_refusal(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| format!("http_{status}"));
     let summary = if status == 503 || reason.starts_with("store_") {
-        "Сбой проверки лицензии на Витрине (503)".to_string()
+        "Store license check failed (503)".to_string()
     } else if status == 403 && matches!(reason.as_str(), "destination_forbidden" | "non_public_destination") {
-        "Хост запрещён политикой сервера PAID (403)".to_string()
+        "Host blocked by PAID server policy (403)".to_string()
     } else if status == 403 && reason == "device_limit" {
         LicenseReason::DeviceLimit
             .user_message()
@@ -1258,19 +1258,19 @@ pub(crate) fn classify_gateway_refusal(
             .expect("expired message")
             .to_string()
     } else if status == 403 {
-        "Лицензия PAID отклонена шлюзом (403)".to_string()
+        "PAID license rejected by gateway (403)".to_string()
     } else if status == 502 || reason.starts_with("upstream_") {
-        "Сервер PAID не смог подключиться к целевому серверу (502)".to_string()
+        "PAID server could not connect to the destination server (502)".to_string()
     } else if status == 429 && matches!(reason.as_str(), "max_handlers" | "max_tunnels") {
-        "Сервер PAID перегружен (429)".to_string()
+        "PAID server is overloaded (429)".to_string()
     } else if status == 429 {
-        "Превышен лимит соединений сервера PAID (429)".to_string()
+        "PAID server connection limit exceeded (429)".to_string()
     } else {
-        format!("Сервер PAID отклонил соединение ({status})")
+        format!("PAID server rejected the connection ({status})")
     };
     let host_port = format!("{host}:{port}");
     let log_line = format!(
-        "PAID отказ [conn={conn}] host={host_port} via={route} stage={stage} status={status} reason={reason} — {summary}"
+        "PAID refusal [conn={conn}] host={host_port} via={route} stage={stage} status={status} reason={reason} — {summary}"
     );
     let failure = crate::gate::PaidFailure {
         at: crate::gate::now_unix(),
@@ -1313,7 +1313,7 @@ pub fn serve(
         }
         Err(msg) => {
             let log_line = format!(
-                "PAID отказ [conn={conn_id}] host={host}:{port} stage=connect status=0 reason=gateway_unreachable — {msg}"
+                "PAID refusal [conn={conn_id}] host={host}:{port} stage=connect status=0 reason=gateway_unreachable — {msg}"
             );
             let failure = crate::gate::PaidFailure {
                 at: crate::gate::now_unix(),
@@ -1322,7 +1322,7 @@ pub fn serve(
                 stage: "connect".into(),
                 status: 0,
                 reason: "gateway_unreachable".into(),
-                summary: "Нет связи с сервером PAID".into(),
+                summary: "Could not connect to the PAID server".into(),
             };
             log_and_record_paid_error(&log_line, failure, crate::proxy::is_gate_host(host));
             return Err(log_line);
@@ -1457,7 +1457,7 @@ fn serve_with_reply_impl(
             .map(|e| format!(" err={}", sanitize_token(e)))
             .unwrap_or_default();
         let line = format!(
-            "PAID обрыв после CONNECT [conn={conn_id}] host={host}:{port} via={} stage=tunnel reason={why_code}{err_suffix} dur={}ms in={}B out={}B",
+            "PAID connection dropped after CONNECT [conn={conn_id}] host={host}:{port} via={} stage=tunnel reason={why_code}{err_suffix} dur={}ms in={}B out={}B",
             reply.route,
             outcome.duration.as_millis(),
             outcome.to_client,
@@ -1470,7 +1470,7 @@ fn serve_with_reply_impl(
             stage: "tunnel".into(),
             status: 200,
             reason: why_code.into(),
-            summary: "Соединение через сервер PAID оборвалось после CONNECT".into(),
+            summary: "Connection through the PAID server was interrupted after CONNECT".into(),
         };
         on_error(&line, failure, is_gate);
     }
@@ -1707,17 +1707,17 @@ mod tests {
         assert!(PaidApp::CodexCli.paid_implemented());
         assert_eq!(
             PaidApp::ChatGptDesktop.unavailable_reason(),
-            Some("Режим PAID пока недоступен")
+            Some("PAID mode is not available yet")
         );
     }
 
     #[test]
     fn moscow_expiry_formats_day_rollover_and_leap_day() {
-        assert_eq!(format_moscow_expiry(0), "01.01.1970 03:00 МСК");
-        // 2024-02-29 22:15:00 UTC -> 2024-03-01 01:15 МСК
-        assert_eq!(format_moscow_expiry(1_709_244_900), "01.03.2024 01:15 МСК");
-        // 2024-02-29 12:34:00 UTC -> 2024-02-29 15:34 МСК
-        assert_eq!(format_moscow_expiry(1_709_210_040), "29.02.2024 15:34 МСК");
+        assert_eq!(format_moscow_expiry(0), "01.01.1970 03:00 MSK");
+        // 2024-02-29 22:15:00 UTC -> 2024-03-01 01:15 MSK
+        assert_eq!(format_moscow_expiry(1_709_244_900), "01.03.2024 01:15 MSK");
+        // 2024-02-29 12:34:00 UTC -> 2024-02-29 15:34 MSK
+        assert_eq!(format_moscow_expiry(1_709_210_040), "29.02.2024 15:34 MSK");
     }
 
     #[test]
@@ -1768,10 +1768,10 @@ mod tests {
             Some(&lim),
         );
         assert!(
-            line_lim.contains("Все места заняты другими устройствами"),
+            line_lim.contains("All device slots are in use"),
             "{line_lim}"
         );
-        assert!(fail_lim.summary.contains("расширить число устройств можно в любое время в Витрине"));
+        assert!(fail_lim.summary.contains("add more device slots in the Store at any time"));
 
         let exp = serde_json::json!({"reason": "expired", "conn_id": "exp1"});
         let (line_exp, fail_exp) = classify_gateway_refusal(
@@ -1782,8 +1782,8 @@ mod tests {
             403,
             Some(&exp),
         );
-        assert!(line_exp.contains("Срок действия вашей лицензии PAID закончился"), "{line_exp}");
-        assert!(fail_exp.summary.contains("Вы можете продлить её действие на любое число устройств."));
+        assert!(line_exp.contains("Your PAID license has expired"), "{line_exp}");
+        assert!(fail_exp.summary.contains("You can renew it for any number of devices."));
     }
 
     #[test]
@@ -1823,7 +1823,7 @@ mod tests {
             403,
             Some(&body_403),
         );
-        assert!(line_403.contains("Лицензия PAID отклонена шлюзом (403)"), "{line_403}");
+        assert!(line_403.contains("PAID license rejected by gateway (403)"), "{line_403}");
         assert_eq!(fail_403.reason, "license_denied");
 
         let body_502 = serde_json::json!({
@@ -1840,14 +1840,14 @@ mod tests {
             502,
             Some(&body_502),
         );
-        assert!(line_502.contains("не смог подключиться"), "{line_502}");
+        assert!(line_502.contains("could not connect"), "{line_502}");
         assert_eq!(fail_502.stage, "dial");
         assert_eq!(fail_502.reason, "upstream_dial_timeout");
 
         for (reason, expected) in [
-            ("max_handlers", "Сервер PAID перегружен (429)"),
-            ("max_tunnels", "Сервер PAID перегружен (429)"),
-            ("per_device_limit", "Превышен лимит соединений сервера PAID (429)"),
+            ("max_handlers", "PAID server is overloaded (429)"),
+            ("max_tunnels", "PAID server is overloaded (429)"),
+            ("per_device_limit", "PAID server connection limit exceeded (429)"),
         ] {
             let body_429 = serde_json::json!({
                 "error": "Gateway busy",
@@ -2065,7 +2065,10 @@ mod tests {
         );
         let (line2, snap2, is_gate2) = errors2.pop().expect("paid error 2");
         assert!(is_gate2);
-        assert!(line2.contains("PAID обрыв после CONNECT [conn=gwdrop01]"), "{line2}");
+        assert!(
+            line2.contains("PAID connection dropped after CONNECT [conn=gwdrop01]"),
+            "{line2}"
+        );
         assert_eq!(snap2.conn_id, "gwdrop01");
         assert_eq!(snap2.host, "daily-cloudcode-pa.googleapis.com:443");
         assert_eq!(snap2.stage, "tunnel");
@@ -2330,11 +2333,11 @@ mod tests {
         assert_eq!(normalize_connect_pin(" 1234 5678 ").unwrap(), "12345678");
         assert_eq!(
             normalize_connect_pin("1234567").unwrap_err(),
-            "Код не найден, проверьте корректность (8 цифр)"
+            "Code not found; check that it contains 8 digits"
         );
         assert_eq!(
             normalize_connect_pin("1234abcd").unwrap_err(),
-            "Код не найден, проверьте корректность (8 цифр)"
+            "Code not found; check that it contains 8 digits"
         );
     }
 
@@ -2363,7 +2366,7 @@ mod tests {
         ] {
             assert_eq!(
                 parse_connect_http_response(not_found).unwrap_err(),
-                "Код не найден, проверьте корректность (8 цифр)"
+                "Code not found; check that it contains 8 digits"
             );
         }
 

@@ -334,14 +334,14 @@ impl ListenerGuard {
         let ca = crate::proxy::ca_cert_path().to_string_lossy().to_string();
         match crate::endpoint::remove_proxy_if_ours(&url, &ca) {
             Ok(true) => log(&format!(
-                "прокси {} не отвечает {} с — переменная {} снята",
+                "proxy {} has not responded for {} s — variable {} removed",
                 url,
                 LISTENER_DEAD_AFTER * LISTENER_CHECK_EVERY * POLL.as_secs() as u32,
                 crate::endpoint::PROXY_ENV_VAR
             )),
             Ok(false) => {}
             Err(e) => log(&format!(
-                "не удалось снять {}: {}",
+                "could not remove {}: {}",
                 crate::endpoint::PROXY_ENV_VAR,
                 e
             )),
@@ -353,9 +353,9 @@ impl ListenerGuard {
 fn reopen_app(st: &mut FileState) {
     if let Some(app) = st.reopen.take() {
         match patch_binary::launch_app(&app) {
-            Ok(()) => log(&format!("Antigravity запущен снова: {}", show(&app))),
+            Ok(()) => log(&format!("Antigravity restarted: {}", show(&app))),
             Err(e) => log(&format!(
-                "Antigravity не удалось запустить: {} - {}",
+                "Could not start Antigravity: {} - {}",
                 show(&app),
                 e
             )),
@@ -478,9 +478,12 @@ fn inspect(target: &Path, st: &mut FileState) {
             let looks_locked = {
                 let low = e.to_lowercase();
                 low.contains("used by another process")
-                    || low.contains("занят")
+                    || low.contains("busy")
+                    // Localized Windows errors remain valid inputs.
+                    || low.contains("\u{437}\u{430}\u{43d}\u{44f}\u{442}")
                     || low.contains("access is denied")
-                    || low.contains("отказано в доступе")
+                    || low.contains("access denied")
+                    || low.contains("\u{43e}\u{442}\u{43a}\u{430}\u{437}\u{430}\u{43d}\u{43e} \u{432} \u{434}\u{43e}\u{441}\u{442}\u{443}\u{43f}\u{435}")
                     || low.contains("os error 32")
                     || low.contains("os error 33")
             };
@@ -497,7 +500,7 @@ fn inspect(target: &Path, st: &mut FileState) {
                 if st.blocked == MAX_LAUNCH_HOLDS {
                     st.blocked += 1;
                     log(&format!(
-                        "файл занят не Antigravity - оставляю как есть: {}",
+                        "the file is held by a program other than Antigravity — leaving it unchanged: {}",
                         show(target)
                     ));
                 }
@@ -506,7 +509,7 @@ fn inspect(target: &Path, st: &mut FileState) {
             st.blocked += 1;
             st.blocked_for = Some(cur);
             log(&format!(
-                "закрываю запущенный Antigravity, чтобы применить патч ({}/{}): {}",
+                "closing Antigravity to apply the patch ({}/{}): {}",
                 st.blocked,
                 MAX_LAUNCH_HOLDS,
                 show(target)

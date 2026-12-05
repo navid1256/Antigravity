@@ -429,7 +429,7 @@ fn rewrite(bin_path: &Path, from: &[u8], to: &[u8]) -> Result<usize, String> {
         return if count_occurrences(&data, to) > 0 {
             Ok(0)
         } else {
-            Err("Сигнатура не найдена".to_string())
+            Err("Signature not found".to_string())
         };
     }
     write_binary(bin_path, &data)?;
@@ -438,7 +438,7 @@ fn rewrite(bin_path: &Path, from: &[u8], to: &[u8]) -> Result<usize, String> {
 
 /// What each patch target of an install is, for the line that says a build is
 /// not known: its kind (ELF / script / PE / other), size, and where a symlink
-/// really points. A report of "не знакома" without this cannot tell a changed
+/// really points. A report of "unrecognized" without this cannot tell a changed
 /// binary from a launcher stub or a symlink to the real file elsewhere.
 pub fn describe_targets(inst: &Path) -> String {
     let mut parts = Vec::new();
@@ -452,25 +452,25 @@ pub fn describe_targets(inst: &Path) -> String {
             .unwrap_or(0);
         let kind = match &head[..n] {
             [0x7f, b'E', b'L', b'F'] => "ELF",
-            [b'#', b'!', ..] => "скрипт",
+            [b'#', b'!', ..] => "script",
             [b'M', b'Z', ..] => "PE",
             [0xcf | 0xca, 0xfa | 0xfe, ..] => "Mach-O",
-            _ => "другое",
+            _ => "other",
         };
         let name = bin.file_name().unwrap_or_default().to_string_lossy();
         let link = if meta.file_type().is_symlink() {
             match fs::canonicalize(&bin) {
                 Ok(t) => format!(
-                    ", ссылка → {}",
+                    ", symlink → {}",
                     crate::utils::mask_path(&t.display().to_string())
                 ),
-                Err(_) => ", битая ссылка".to_string(),
+                Err(_) => ", broken symlink".to_string(),
             }
         } else {
             String::new()
         };
         let size = fs::metadata(&bin).map(|m| m.len()).unwrap_or(0);
-        parts.push(format!("{name}: {kind}, {} КБ{link}", size / 1024));
+        parts.push(format!("{name}: {kind}, {} KB{link}", size / 1024));
     }
     parts.join("; ")
 }
@@ -495,7 +495,7 @@ pub fn unpatch_binary(bin_path: &Path) -> Result<usize, String> {
 /// the *user* environment, and every program on the machine that honours it
 /// went through `127.0.0.1:53129` as well: shells, git, npm, package managers.
 /// That breadth is what D14 accepted as a cost and what the owner rejected on
-/// 2026-09-07 ("мешает в системе"). It is also what made a dead listener a
+/// 2026-09-07 ("conflicts with system configuration"). It is also what made a dead listener a
 /// machine-wide outage (G20, G31) rather than an Antigravity one.
 ///
 /// **Why a rename is the whole fix.** `golang.org/x/net/http/httpproxy` reads
@@ -864,7 +864,7 @@ pub fn patch_proxy_var(bin_path: &Path) -> Result<usize, String> {
     let mut data = fs::read(bin_path).map_err(|e| e.to_string())?;
     let replaced = replace_all(&mut data, &old_bytes, PROXY_VAR_NEW.as_bytes());
     if replaced == 0 && count_occurrences(&data, PROXY_VAR_NEW.as_bytes()) == 0 {
-        return Err("Сигнатура не найдена".to_string());
+        return Err("Signature not found".to_string());
     }
     let plugin_changed = patch_plugin_proxy_bytes(&mut data);
     if replaced > 0 || plugin_changed {
@@ -885,7 +885,7 @@ pub fn unpatch_proxy_var(bin_path: &Path) -> Result<usize, String> {
         return if count_occurrences(&data, &old_bytes) > 0 {
             Ok(0)
         } else {
-            Err("Сигнатура не найдена".to_string())
+            Err("Signature not found".to_string())
         };
     }
     write_binary(bin_path, &data)?;
@@ -1213,10 +1213,10 @@ pub fn patch_all_binaries(inst: &Path) -> BinarySummary {
         // `failed`. `Ok(0)` is "already renamed", which counts as carrying it.
         match patch_proxy_var(&bin) {
             Ok(_) => summary.proxy_var += 1,
-            // `rewrite` says "Сигнатура не найдена" for a literal that is not
+            // `rewrite` says "Signature not found" for a literal that is not
             // there and anything else for an I/O problem. Only the second is
             // worth telling the user to retry.
-            Err(e) if !e.contains("Сигнатура") => summary.proxy_var_retryable = true,
+            Err(e) if !e.contains("Signature") => summary.proxy_var_retryable = true,
             Err(_) => {}
         }
     }
@@ -1447,7 +1447,7 @@ mod tests {
     #[ignore = "reads the real installs on this machine; run with --ignored"]
     fn inspects_the_installs_on_this_machine() {
         let installs = crate::discover_installs_fast();
-        println!("установок найдено: {}", installs.len());
+        println!("installations found: {}", installs.len());
         for install in &installs {
             println!(
                 "\n{} — {}",
@@ -1462,12 +1462,12 @@ mod tests {
                 let proxy = if contains_subslice(&bytes, PROXY_VAR_NEW.as_bytes()) {
                     "AG_LS_PROXY"
                 } else if contains_subslice(&bytes, &proxy_var_original()) {
-                    "не переименован"
+                    "was not renamed"
                 } else {
-                    "ЛИТЕРАЛА НЕТ"
+                    "LITERAL NOT FOUND"
                 };
                 println!(
-                    "  {:?}  прокси-переменная: {}  — {}",
+                    "  {:?}  proxy variable: {}  — {}",
                     state,
                     proxy,
                     path.file_name().unwrap_or_default().to_string_lossy()

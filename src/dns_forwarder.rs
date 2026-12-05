@@ -318,9 +318,9 @@ fn stamp() -> String {
 /// is precisely the question a bug report asks.
 fn log(line: &str) {
     // Never from a test. The file is the *installed* relay's log, and a unit test
-    // exercising `health` or `routes` used to append lines like «тест отложен на
-    // 5 мин» to it on the developer's machine - which the window's «Сохранить
-    // отчёт» now puts in a support file (G18's other half).
+    // exercising `health` or `routes` used to append lines like «test deferred for
+    // 5 min» to it on the developer's machine - which the window's «Save
+    // report» now puts in a support file (G18's other half).
     if cfg!(test) {
         return;
     }
@@ -365,7 +365,7 @@ const REPEAT_RUN: u32 = 50;
 /// The log holds 64 KB and the report shows its last 60 lines, so a burst of
 /// one message costs exactly the minutes a report is about: a field report
 /// (2026-09-21) spent fifteen of its sixty visible lines on the same
-/// «напрямую …: имя не разрешается» inside a single second, and the route
+/// «direct …: name could not be resolved» inside a single second, and the route
 /// switch that followed was off the top of it.
 ///
 /// Returns the tally line to write first, if any, and whether `line` itself is
@@ -373,7 +373,7 @@ const REPEAT_RUN: u32 = 50;
 /// happened, and a delayed first line is a log that lies about when.
 fn collapse_repeat(line: &str) -> (Option<String>, bool) {
     static RUN: Mutex<Option<(String, u32, Instant)>> = Mutex::new(None);
-    let tally = |n: u32| format!("↑ то же самое ещё {} раз", n);
+    let tally = |n: u32| format!("↑ repeated {} more time(s)", n);
     let Ok(mut g) = RUN.lock() else {
         return (None, true);
     };
@@ -534,14 +534,14 @@ fn measure_vpn_exit() {
                 }
                 log(&match permitted {
                     Some(true) => format!(
-                        "VPN выходит в {} — его можно использовать как маршрут",
+                        "VPN exits in {} — it can be used as a route",
                         country
                     ),
                     Some(false) => format!(
-                        "VPN выходит в {} — там ошибка 400, этот маршрут не используется",
+                        "VPN exits in {} — error 400 occurs there; this route is not used",
                         country
                     ),
-                    None => "страну выхода VPN узнать не удалось".to_string(),
+                    None => "could not determine the VPN exit country".to_string(),
                 });
             }
             MEASURING_EXIT.store(false, Ordering::SeqCst);
@@ -711,17 +711,17 @@ fn warm_forever() {
             };
             if stand_down != resolvers::tunnel_carries_client() {
                 log(if stand_down {
-                    "Antigravity ходит через VPN мимо обхода — адреса отдаются как у VPN"
+                    "Antigravity uses the VPN outside the bypass — returning the same addresses as the VPN"
                 } else {
-                    "подмена адресов снова включена"
+                    "address substitution is enabled again"
                 });
             }
             resolvers::set_vpn_active(stand_down);
             if tunnel != was {
                 log(if tunnel {
-                    "VPN поднят — соединения службы с сервисами разблокировки идут мимо него, через провайдера"
+                    "VPN is up — service connections to unblocking services bypass it through the ISP"
                 } else {
-                    "VPN отключён"
+                    "VPN is off"
                 });
             }
             if !free_paused && tunnel && (!was || proxy::vpn_exit().is_none()) {
@@ -751,7 +751,7 @@ fn warm_forever() {
             since_upstream = PROBE_HEALTHY_EVERY;
             since_exits = PROBE_HEALTHY_EVERY;
             since_direct = PROBE_HEALTHY_EVERY;
-            log_proxy("сеть изменилась — что работает, выясняется заново");
+            log_proxy("network changed — checking which routes work again");
         }
         if free_paused {
             since_upstream = PROBE_HEALTHY_EVERY;
@@ -874,7 +874,7 @@ fn answer_log(hits: &[(std::path::PathBuf, ls_log::Tally)]) {
             // not route at all is a different story from one on a gate host,
             // and the line said neither (three field reports, 2026-09-21).
             log_proxy(&format!(
-                "region-400 x{} в {}{} — Antigravity упёрся в гейт",
+                "region-400 x{} in {}{} — Antigravity hit the regional restriction",
                 t.refusals,
                 file,
                 t.refused_host
@@ -960,11 +960,11 @@ fn on_drops(count: usize, at: Instant, host: Option<&str>, answered_after: bool)
     let label = match &carried {
         Some(routes::Attributed::Free(kind, _)) => kind.label(),
         Some(routes::Attributed::Paid(_, _)) => routes::PAID_LABEL,
-        None => "не наш",
+        None => "not ours",
     };
     if let Some(routes::Attributed::Paid(_, conn_id)) = &carried {
         log_proxy(&format!(
-            "обрыв соединения при ответе модели (маршрут «{}», conn={}, подряд {})",
+            "connection dropped during model response (route “{}”, conn={}, consecutive {})",
             routes::PAID_LABEL,
             conn_id,
             streak
@@ -976,30 +976,30 @@ fn on_drops(count: usize, at: Instant, host: Option<&str>, answered_after: bool)
             stage: "tunnel".into(),
             status: 200,
             reason: "stream_eof".into(),
-            summary: "Запрос к модели через сервер PAID оборвался".into(),
+            summary: "Model request through the PAID server was interrupted".into(),
         });
         return;
     }
     if streak < DROP_BENCH_AT {
         log_proxy(&format!(
-            "обрыв соединения при ответе модели (маршрут «{label}») — первый, повтор клиента идёт тем же путём"
+            "connection dropped during a model response (route «{label}») — first occurrence; the client retry uses the same route"
         ));
         return;
     }
     let Some(routes::Attributed::Free(kind, _)) = carried else {
         log_proxy(&format!(
-            "обрыв соединения при ответе модели {streak} раз подряд, но не через наш маршрут — переключать нечего"
+            "connection dropped during a model response {streak} times in a row, outside our routes — nothing to switch"
         ));
         return;
     };
     match routes::bench_dropping(kind) {
         Some(bench) => log_proxy(&format!(
-            "маршрут «{}» рвёт соединение при ответе модели {streak} раз подряд — отложен на {} мин, следующее соединение пойдёт другим",
+            "route «{}» dropped the connection during a model response {streak} times in a row — deferred for {} min; the next connection will use another route",
             kind.label(),
             bench.as_secs() / 60
         )),
         None => log_proxy(&format!(
-            "обрыв соединения при ответе модели {streak} раз подряд по «{}», но маршрут уже отложен или недавно отвечал — не тронут",
+            "connection dropped during a model response {streak} times in a row on «{}», but the route is already deferred or responded recently — left unchanged",
             kind.label()
         )),
     }
@@ -1024,7 +1024,7 @@ fn newest(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
 /// a route answering and refusing in the same minute, over and over.
 fn connection_note(kind: routes::Kind, id: u64, shape: Option<routes::Shape>) -> String {
     let Some(s) = shape else {
-        return format!("region-400 по соединению #{} «{}»", id, kind.label());
+        return format!("region-400 on connection #{} «{}»", id, kind.label());
     };
     let open = routes::open_counts();
     let others: Vec<String> = routes::ALL
@@ -1035,18 +1035,18 @@ fn connection_note(kind: routes::Kind, id: u64, shape: Option<routes::Shape>) ->
         .collect();
     let what = match s.answered_ago {
         Some(ago) => format!(
-            "то же соединение, по которому шёл ответ ({} с назад, {} КБ)",
+            "the same connection that carried a response ({} s ago, {} KB)",
             ago.as_secs(),
             s.to_client / 1024
         ),
         None => format!(
-            "ответов не нёс, открыто {} с, {} КБ",
+            "carried no responses, open for {} s, {} KB",
             s.age.as_secs(),
             s.to_client / 1024
         ),
     };
     format!(
-        "region-400 по соединению #{} «{}»: {}; открыто: {}",
+        "region-400 on connection #{} «{}»: {}; open: {}",
         id,
         kind.label(),
         what,
@@ -1080,12 +1080,12 @@ fn on_refusals(count: usize, at: Instant, host: Option<&str>) {
             match blamed {
                 routes::Blamed::Benched(penalty) => {
                     log_proxy(&format!(
-                        "маршрут «{}» нёс region-400 — отложен на {}, его соединения закрыты",
+                        "route «{}» carried region-400 — deferred for {}; its connections were closed",
                         kind.label(),
                         human_minutes(penalty)
                     ));
                     acted.push(format!(
-                        "маршрут «{}» отложен на {}, следующее соединение пойдёт другим",
+                        "route «{}» deferred for {}; the next connection will use another route",
                         kind.label(),
                         human_minutes(penalty)
                     ));
@@ -1097,19 +1097,19 @@ fn on_refusals(count: usize, at: Instant, host: Option<&str>) {
                 // loses one halfway through.
                 routes::Blamed::Proven(ago) => {
                     log_proxy(&format!(
-                        "маршрут «{}» нёс region-400, но ответ модели был {} с назад — оставлен как есть",
+                        "route «{}» carried region-400, but a model responded {} s ago — left unchanged",
                         kind.label(),
                         ago.as_secs()
                     ));
                     acted.push(format!(
-                        "по «{}» модель отвечала {} с назад — маршрут и его соединения не тронуты",
+                        "a model responded on «{}» {} s ago — the route and its connections were left unchanged",
                         kind.label(),
                         ago.as_secs()
                     ));
                 }
                 routes::Blamed::AlreadyBenched => {
                     acted.push(format!(
-                        "соединения через «{}» закрыты — повтор пойдёт другим путём",
+                        "connections through «{}» were closed — the retry will use another route",
                         kind.label()
                     ));
                 }
@@ -1119,7 +1119,7 @@ fn on_refusals(count: usize, at: Instant, host: Option<&str>) {
                 // client closes (D32).
                 routes::Blamed::Streaming { idle, to_client } => {
                     log_proxy(&format!(
-                        "маршрут «{}» нёс region-400, но по нему идёт ответ модели ({} КБ, байты {} с назад) — не тронут",
+                        "route «{}» carried region-400, but a model response is in progress ({} KB, last bytes {} s ago) — left unchanged",
                         kind.label(),
                         to_client / 1024,
                         idle.as_secs()
@@ -1134,24 +1134,24 @@ fn on_refusals(count: usize, at: Instant, host: Option<&str>) {
                     let same = shape.is_some_and(|s| s.answered_ago.is_some());
                     if same && shape.is_some_and(|s| s.idle < Duration::from_millis(1500)) {
                         acted.push(format!(
-                            "по «{}» прямо сейчас идёт ответ модели — соединение #{} не тронуто",
+                            "a model response is in progress on «{}» — connection #{} was left unchanged",
                             kind.label(),
                             tunnel
                         ));
                     } else if routes::cut_refused_tunnel(tunnel) {
                         log_proxy(&format!(
-                            "соединение #{} «{}» закрыто из-за ошибки 400 — повтор пойдёт чистым маршрутом",
+                            "connection #{} «{}» closed because of error 400 — the retry will use a clean route",
                             tunnel,
                             kind.label()
                         ));
                         acted.push(format!(
-                            "отказавшее соединение #{} по «{}» закрыто, следующий запрос пойдёт чистым маршрутом",
+                            "rejected connection #{} on «{}» closed; the next request will use a clean route",
                             tunnel,
                             kind.label()
                         ));
                     } else {
                         acted.push(format!(
-                            "по «{}» сейчас идёт ответ модели — маршрут и его соединения не тронуты",
+                            "a model response is in progress on «{}» — the route and its connections were left unchanged",
                             kind.label()
                         ));
                     }
@@ -1164,9 +1164,9 @@ fn on_refusals(count: usize, at: Instant, host: Option<&str>) {
         // alive where the loopback door is down).
         None if resolvers::vpn_is_active() => {
             resolvers::force_substitution(FORCE_SUBSTITUTE_FOR);
-            log("VPN-выход не снимает гейт — подмена включена принудительно на 30 мин");
+            log("VPN-exit does not bypass the restriction — address substitution forced on for 30 min");
             acted.push(
-                "ваш VPN не снимает блокировку — подмена адресов включена поверх туннеля на 30 мин"
+                "your VPN does not bypass the restriction — address substitution enabled over the tunnel for 30 min"
                     .to_string(),
             );
         }
@@ -1175,9 +1175,9 @@ fn on_refusals(count: usize, at: Instant, host: Option<&str>) {
             // it is what the name resolves to, so that is re-raced now.
             resolvers::forget_names(dns::core_namespaces());
             resolvers::warm(dns::core_namespaces(), isp_interface());
-            log("Antigravity обратился к Google мимо обхода — адреса подбираются заново");
+            log("Antigravity contacted Google outside the bypass — selecting addresses again");
             acted.push(
-                "Antigravity обратился к Google мимо обхода — адреса подбираются заново"
+                "Antigravity contacted Google outside the bypass — selecting addresses again"
                     .to_string(),
             );
         }
@@ -1233,7 +1233,7 @@ fn on_answers(count: usize, at: Instant, host: Option<&str>) {
     let label = match &carried {
         Some(routes::Attributed::Free(kind, _)) => kind.label(),
         Some(routes::Attributed::Paid(_, _)) => routes::PAID_LABEL,
-        None => "не наш",
+        None => "not ours",
     };
     let mut lines: Vec<(usize, &'static str)> = Vec::new();
     if let Ok(mut g) = LAST_LINE.lock() {
@@ -1255,7 +1255,7 @@ fn on_answers(count: usize, at: Instant, host: Option<&str>) {
     }
     for (held, route) in lines {
         log_proxy(&format!(
-            "модель ответила (x{}) — маршрут «{}»",
+            "the model responded (x{}) — route «{}»",
             held, route
         ));
     }
@@ -1271,13 +1271,13 @@ fn on_answers(count: usize, at: Instant, host: Option<&str>) {
 /// substitution forced on (D15, the fallback D25 leaves for a closed door).
 const FORCE_SUBSTITUTE_FOR: Duration = Duration::from_secs(30 * 60);
 
-/// «10 мин», «1 ч», «6 ч».
+/// «10 min», «1 h», «6 h».
 fn human_minutes(d: Duration) -> String {
     let mins = d.as_secs() / 60;
     if mins >= 60 && mins % 60 == 0 {
-        format!("{} ч", mins / 60)
+        format!("{} h", mins / 60)
     } else {
-        format!("{} мин", mins)
+        format!("{} min", mins)
     }
 }
 
@@ -1336,7 +1336,7 @@ pub fn run() -> Result<(), String> {
     // keeps answering with substituted addresses, exactly as before.
     thread::spawn(|| {
         if let Err(e) = loopback::run() {
-            log_proxy(&format!("локальные адреса гейт-хостов не заняты: {}", e));
+            log_proxy(&format!("could not bind local gate-host addresses: {}", e));
         }
     });
     thread::spawn(watch_client_logs);
@@ -1350,7 +1350,7 @@ pub fn run() -> Result<(), String> {
 /// It maintains gate.json, the resolver pool, client log watching, and the
 /// proxy environment variable, then serves the local proxy on 127.0.0.1:53129.
 pub fn run_proxy_service() -> Result<(), String> {
-    log_proxy("служба обхода (локальный прокси) запущена");
+    log_proxy("bypass service (local proxy) started");
     record_version();
     gate::note_started();
     thread::spawn(warm_forever);
@@ -1375,9 +1375,9 @@ fn spawn_proxy_env_maintainer() {
         // value names a port that no longer answers and takes the whole machine's
         // proxy-aware traffic with it (G20, G31).
         match crate::endpoint::remove_legacy_proxy_env(&proxy::proxy_url()) {
-            Ok(true) => log_proxy("снята прежняя общесистемная HTTPS_PROXY"),
+            Ok(true) => log_proxy("removed the previous system-wide HTTPS_PROXY"),
             Ok(false) => {}
-            Err(e) => log_proxy(&format!("прежняя HTTPS_PROXY не снята: {}", e)),
+            Err(e) => log_proxy(&format!("previous HTTPS_PROXY was not removed: {}", e)),
         }
         let mut waiting_said = false;
         loop {
@@ -1385,7 +1385,7 @@ fn spawn_proxy_env_maintainer() {
                 let Some(port) = proxy::wait_for_our_paid_listener(PROXY_START_BUDGET) else {
                     if !waiting_said {
                         log_proxy(&format!(
-                            "{} не выставлена: локальный прокси PAID не поднялся",
+                            "{} was not set: the local PAID proxy did not start",
                             var
                         ));
                         waiting_said = true;
@@ -1396,10 +1396,10 @@ fn spawn_proxy_env_maintainer() {
                 let url = proxy::url_at(port);
                 match crate::endpoint::ensure_proxy_env(&url) {
                     Ok(crate::endpoint::Outcome::Applied) => {
-                        log_proxy(&format!("{} указывает на локальный прокси PAID", var))
+                        log_proxy(&format!("{} points to the local PAID proxy", var))
                     }
                     Ok(crate::endpoint::Outcome::AlreadySet) => {}
-                    Err(e) => log_proxy(&format!("{} не выставлена: {}", var, e)),
+                    Err(e) => log_proxy(&format!("{} was not set: {}", var, e)),
                 }
                 thread::sleep(proxy::REBIND_EVERY);
                 continue;
@@ -1408,10 +1408,10 @@ fn spawn_proxy_env_maintainer() {
                 if crate::endpoint::proxy_env_is_ours() {
                     match crate::endpoint::remove_proxy(&proxy::proxy_url(), "") {
                         Ok(()) => log_proxy(&format!(
-                            "{} снята: для Antigravity IDE используется встроенный PAID-прокси",
+                            "{} was removed: Antigravity IDE uses the built-in PAID proxy",
                             var
                         )),
-                        Err(e) => log_proxy(&format!("{} не снята: {}", var, e)),
+                        Err(e) => log_proxy(&format!("{} was not removed: {}", var, e)),
                     }
                 }
                 thread::sleep(proxy::REBIND_EVERY);
@@ -1427,7 +1427,7 @@ fn spawn_proxy_env_maintainer() {
                 // Said once per outage, not once a minute: this log is 64 KB.
                 if !waiting_said {
                     log_proxy(&format!(
-                        "{} не выставлена: локальный прокси не поднялся",
+                        "{} was not set: the local proxy did not start",
                         var
                     ));
                     waiting_said = true;
@@ -1441,10 +1441,10 @@ fn spawn_proxy_env_maintainer() {
                 // user set themselves still outranks ours (D19, I52, G33).
                 match crate::endpoint::ensure_proxy_env(&url) {
                     Ok(crate::endpoint::Outcome::Applied) => {
-                        log_proxy(&format!("{} снова указывает на локальный прокси", var))
+                        log_proxy(&format!("{} points to the local proxy again", var))
                     }
                     Ok(crate::endpoint::Outcome::AlreadySet) => {}
-                    Err(e) => log_proxy(&format!("{} не восстановлена: {}", var, e)),
+                    Err(e) => log_proxy(&format!("{} was not restored: {}", var, e)),
                 }
             } else if crate::endpoint::proxy_env_is_ours() {
                 // Off in the settings and still set. `remove_proxy` judges each
@@ -1453,10 +1453,10 @@ fn spawn_proxy_env_maintainer() {
                 // the user's own is never taken off here.
                 match crate::endpoint::remove_proxy(&url, "") {
                     Ok(()) => log_proxy(&format!(
-                        "{} снята: локальный прокси выключен в настройках",
+                        "{} removed: local proxy is disabled in settings",
                         var
                     )),
-                    Err(e) => log_proxy(&format!("{} не снята: {}", var, e)),
+                    Err(e) => log_proxy(&format!("{} was not removed: {}", var, e)),
                 }
             }
             thread::sleep(proxy::REBIND_EVERY);
@@ -1499,7 +1499,7 @@ fn serve_dns_forever() -> ! {
         let sock = match UdpSocket::bind(addr) {
             Ok(sock) => {
                 if said.take().is_some() {
-                    log("порт DNS-релея освободился");
+                    log("DNS relay port is available again");
                     gate::set_blocker("dns", None);
                 }
                 sock
@@ -1510,7 +1510,7 @@ fn serve_dns_forever() -> ! {
                 // Once per distinct cause: the retry is a minute, the log is 64 KB.
                 if said.as_ref() != Some(&blocker) {
                     log(&format!(
-                        "не занять {} — {} ({}{})",
+                        "could not bind {} — {} ({}{})",
                         blocker.addr,
                         blocker.error,
                         blocker.cause,
@@ -1533,12 +1533,12 @@ fn serve_dns_forever() -> ! {
         // rules, and nothing else tells it otherwise (G75). Here and not a line
         // earlier: the socket is bound, so a re-ask reaches us.
         if crate::dns::flush_client_cache() {
-            log("кэш DNS-клиента по гейт-именам сброшен — клиент спросит заново");
+            log("DNS client cache for gate hosts cleared — the client will query again");
         }
         let up = Instant::now();
         serve_queries(&sock);
         drop(sock);
-        log("DNS-сокет перестал принимать запросы — занимаем заново");
+        log("DNS-socket stopped accepting requests — binding again");
         // Never in a tight loop: a socket that did not last a minute is not one
         // an immediate retry will fix, so it waits out the same clock a failed
         // bind does.
@@ -1646,7 +1646,7 @@ fn note_loopback(name: &str) {
         })
         .unwrap_or(false);
     if due {
-        log(&format!("loopback     {} [наш маршрут]", name));
+        log(&format!("loopback     {} [our route]", name));
     }
 }
 
@@ -1686,10 +1686,10 @@ mod tests {
 
     #[test]
     fn a_penalty_reads_in_minutes_or_hours() {
-        assert_eq!(human_minutes(Duration::from_secs(600)), "10 мин");
-        assert_eq!(human_minutes(Duration::from_secs(3600)), "1 ч");
-        assert_eq!(human_minutes(Duration::from_secs(6 * 3600)), "6 ч");
-        assert_eq!(human_minutes(Duration::from_secs(90 * 60)), "90 мин");
+        assert_eq!(human_minutes(Duration::from_secs(600)), "10 min");
+        assert_eq!(human_minutes(Duration::from_secs(3600)), "1 h");
+        assert_eq!(human_minutes(Duration::from_secs(6 * 3600)), "6 h");
+        assert_eq!(human_minutes(Duration::from_secs(90 * 60)), "90 min");
     }
 
     /// Everything the version check does hangs off this: a relay that predates
@@ -1699,7 +1699,7 @@ mod tests {
     fn an_unreadable_version_is_the_oldest_one() {
         assert_eq!(parse_version(None), 0);
         assert_eq!(parse_version(Some("")), 0);
-        assert_eq!(parse_version(Some("не число")), 0);
+        assert_eq!(parse_version(Some("not a number")), 0);
         assert_eq!(parse_version(Some(" 7 \r\n")), 7);
         assert!(parse_version(None) < RELAY_VERSION);
     }
@@ -1717,36 +1717,36 @@ mod tests {
     /// is written the moment anything else is logged.
     #[test]
     fn a_run_of_one_line_is_collapsed_into_a_count() {
-        let line = "напрямую X: имя не разрешается";
+        let line = "direct X: name could not be resolved";
         // The first is written, with nothing held back before it.
         assert_eq!(collapse_repeat(line), (None, true));
         for _ in 0..14 {
             assert_eq!(collapse_repeat(line), (None, false), "a repeat was written");
         }
         // Something else ends the run and carries the tally.
-        let (note, write) = collapse_repeat("что-то другое");
+        let (note, write) = collapse_repeat("something else");
         assert!(write);
-        assert_eq!(note.as_deref(), Some("↑ то же самое ещё 14 раз"));
+        assert_eq!(note.as_deref(), Some("↑ repeated 14 more time(s)"));
         // …and the next line after that has nothing to report.
-        assert_eq!(collapse_repeat("третья"), (None, true));
+        assert_eq!(collapse_repeat("third"), (None, true));
 
         // And a run that never ends is never silent: the tally is written every
         // `REPEAT_RUN`, so a problem repeating for an hour is still visible.
         // One test and not two: `collapse_repeat` keeps one run per process,
         // and two tests would race for it.
-        let line = "бесконечное";
+        let line = "endless";
         assert_eq!(collapse_repeat(line), (None, true));
         for _ in 0..(REPEAT_RUN - 1) {
             assert_eq!(collapse_repeat(line), (None, false));
         }
         let (note, write) = collapse_repeat(line);
         assert!(!write, "the repeat itself is still not written");
-        assert_eq!(note.as_deref(), Some("↑ то же самое ещё 50 раз"));
+        assert_eq!(note.as_deref(), Some("↑ repeated 50 more time(s)"));
         // The counter restarted, so the next line ends a fresh run.
         assert_eq!(collapse_repeat(line), (None, false));
         assert_eq!(
-            collapse_repeat("иное").0.as_deref(),
-            Some("↑ то же самое ещё 1 раз")
+            collapse_repeat("other").0.as_deref(),
+            Some("↑ repeated 1 more time(s)")
         );
     }
 

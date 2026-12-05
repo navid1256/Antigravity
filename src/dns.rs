@@ -77,7 +77,7 @@ pub fn core_namespaces() -> &'static [&'static str] {
 /// predate our rules.
 ///
 /// Nothing else on the machine tells it to. A field report of 2026-09-21 shows
-/// `Antigravity обратился к Google мимо обхода` six times over three minutes after
+/// `Antigravity contacted Google outside the bypass` six times over three minutes after
 /// a relay start, with the first `loopback` line arriving only once the client's
 /// cached answer expired on its own: three minutes of refusals for a user whose
 /// switches were all green (G75).
@@ -480,7 +480,7 @@ fn parse_conflicts(output: &str, namespaces: &[&str]) -> Vec<String> {
         }
         let owner = owner.trim();
         let entry = if owner.is_empty() {
-            format!("{} (без метки)", ns)
+            format!("{} (unlabeled)", ns)
         } else {
             format!("{} ({})", ns, owner)
         };
@@ -533,7 +533,7 @@ fn tick() {
 /// time at `QUERY_TIMEOUT` each; where those queries are simply dropped - a
 /// corporate firewall, some VPN configurations - the arithmetic reaches minutes,
 /// all of it behind one printed line with nothing moving. That is what users
-/// reported as an eternal hang at "Патч для Google серверов...".
+/// reported as an eternal hang at "Patching Google servers...".
 ///
 /// Past this, the remaining names get the full provider list - the same list a
 /// name nobody substitutes gets anyway. The cost is that the fallback may then
@@ -552,7 +552,7 @@ const HELPER_LIMIT: Duration = Duration::from_secs(15);
 /// Windows path.
 #[cfg(not(target_os = "windows"))]
 pub fn setup_dns_nrpt() -> Result<DnsOutcome, String> {
-    Err("DNS-слой на Linux пока не портирован".to_string())
+    Err("The DNS layer has not been ported to Linux yet".to_string())
 }
 
 #[cfg(target_os = "windows")]
@@ -624,16 +624,16 @@ pub fn setup_dns_nrpt() -> Result<DnsOutcome, String> {
         adds
     );
 
-    let out = powershell(&cmd).ok_or_else(|| "не удалось запустить PowerShell".to_string())?;
+    let out = powershell(&cmd).ok_or_else(|| "could not start PowerShell".to_string())?;
     invalidate_cache();
 
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
         let lower = stderr.to_lowercase();
         let hint = if lower.contains("denied") || lower.contains("elevation") {
-            "требуются права администратора".to_string()
+            "administrator rights are required".to_string()
         } else if stderr.is_empty() {
-            "PowerShell завершился с ошибкой".to_string()
+            "PowerShell exited with an error".to_string()
         } else {
             stderr
         };
@@ -686,31 +686,31 @@ pub fn outcome_note(o: &DnsOutcome) -> Option<String> {
     // assume the step silently failed.
     if o.stood_down_for_vpn {
         return Some(
-            "  Обнаружен активный VPN, трафик Antigravity идёт через него —\n  \
-             правила DNS не создавались. Запросы идут так, как их настраивает\n  \
-             VPN. Если выход VPN в разрешённом регионе, обход уже работает и\n  \
-             без наших правил; если нет — отключите VPN и запустите пункт 1 снова."
+            "  An active VPN was detected, and Antigravity traffic goes through it —\n  \
+             DNS rules were not created. Requests follow the configuration of the\n  \
+             VPN. If the VPN exit is in an allowed region, the bypass already works\n  \
+             without our rules; otherwise, turn off the VPN and run option 1 again."
                 .to_string(),
         );
     }
 
     // The two cases a tunnel used to swallow. Said early and in full, because a
-    // user who sees "VPN обнаружен" and rules created at the same time will
+    // user who sees "VPN detected" and rules created at the same time will
     // otherwise read it as the tool contradicting itself.
     if o.vpn_active {
         lines.push(
             match o.client {
                 egress::ClientEgress::Physical => {
-                    "  VPN активен, но трафик Antigravity идёт мимо него\n  \
-                     (исключён из VPN) — правила DNS созданы: без них\n  \
-                     запросы уходят из заблокированного региона и возвращают\n  \
-                     ошибку 400."
+                    "  VPN is active, but Antigravity traffic bypasses it\n  \
+                     (excluded from the VPN) — DNS rules were created: without them\n  \
+                     requests leave from a blocked region and return\n  \
+                     error 400."
                 }
                 _ => {
-                    "  VPN активен, Antigravity не запущен — проверить, идёт ли\n  \
-                     его трафик через VPN, не удалось. Правила DNS созданы:\n  \
-                     лишние они лишь замедляют на один переход, а недостающие\n  \
-                     дают ошибку 400."
+                    "  VPN is active, but Antigravity is not running — could not check whether\n  \
+                     its traffic goes through the VPN. DNS rules were created:\n  \
+                     unnecessary rules only add one hop; missing rules\n  \
+                     cause error 400."
                 }
             }
             .to_string(),
@@ -719,16 +719,16 @@ pub fn outcome_note(o: &DnsOutcome) -> Option<String> {
 
     if o.probe_gave_up {
         lines.push(
-            "  \x1b[33mПроверка DNS-провайдеров не уложилась в отведённое время —\n  \
-             правила записаны по общему списку. Обычно это значит, что запросы\n  \
-             к DNS блокирует сеть или VPN.\x1b[0m\x1b[92m"
+            "  \x1b[33mDNS provider checks timed out —\n  \
+             rules were written using the full list. This usually means that DNS queries\n  \
+             are blocked by the network or VPN.\x1b[0m\x1b[92m"
                 .to_string(),
         );
     }
 
     if !o.taken_over.is_empty() {
         lines.push(format!(
-            "  Забраны правила DNS у другой программы (мешали патчу):\n  {}",
+            "  Replaced another program's DNS rules (they conflicted with the patch):\n  {}",
             o.taken_over.join("\n  ")
         ));
     }
@@ -736,11 +736,11 @@ pub fn outcome_note(o: &DnsOutcome) -> Option<String> {
     if o.via_relay {
         lines.push(
             if background::is_running() {
-                "  Резолвинг идёт через фоновый релей — адреса берутся с канала\n  \
-                 провайдера и обновляются по TTL."
+                "  Resolution uses the background relay — addresses are obtained through the\n  \
+                 ISP connection and refreshed according to TTL."
             } else {
-                "  \x1b[33mФоновый релей включён, но не запущен — временно работает\n  \
-                 прямой путь.\x1b[0m\x1b[92m"
+                "  \x1b[33mThe background relay is enabled, but not running — temporarily using\n  \
+                 the direct route.\x1b[0m\x1b[92m"
             }
             .to_string(),
         );
@@ -761,23 +761,23 @@ pub fn outcome_note(o: &DnsOutcome) -> Option<String> {
 fn fallback_note(o: &DnsOutcome) -> Option<String> {
     if let Some(e) = &o.pin_error {
         return Some(format!(
-            "  \x1b[33mНе удалось закрепить адреса: {}\x1b[0m\x1b[92m",
+            "  \x1b[33mCould not pin addresses: {}\x1b[0m\x1b[92m",
             e
         ));
     }
     if !o.pinned.is_empty() {
         return Some(format!(
-            "  VPN активен — {} адресов получено напрямую через провайдера и закреплено.",
+            "  VPN is active — {} addresses obtained directly through the ISP and pinned.",
             o.pinned.len()
         ));
     }
     // Says nothing about the VPN itself: `outcome_note` has already printed a
-    // line about it by the time this is reached, and saying "VPN активен" twice
+    // line about it by the time this is reached, and saying "VPN is active" twice
     // in one step reads as two different findings.
     if o.vpn_active {
         return Some(
-            "  \x1b[33mРезолвер не подменяет адреса даже с канала провайдера —\n  \
-             проверьте, что DNS-провайдеры доступны.\x1b[0m\x1b[92m"
+            "  \x1b[33mThe resolver does not substitute addresses, even through the ISP connection —\n  \
+             check that the DNS providers are reachable.\x1b[0m\x1b[92m"
                 .to_string(),
         );
     }
@@ -844,12 +844,12 @@ mod tests {
             taken_over: vec!["cloudcode-pa.googleapis.com (OTHER)".to_string()],
             probe_gave_up: true,
         };
-        let note = outcome_note(&o).expect("должно быть сообщение");
+        let note = outcome_note(&o).expect("expected a message");
         assert!(note.contains("VPN"), "{}", note);
-        assert!(note.contains("правила DNS не создавались"), "{}", note);
+        assert!(note.contains("DNS rules were not created"), "{}", note);
         // The relay/probe/takeover lines belong to a run that wrote rules.
-        assert!(!note.contains("релей"), "{}", note);
-        assert!(!note.contains("Забраны правила"), "{}", note);
+        assert!(!note.contains("relay"), "{}", note);
+        assert!(!note.contains("Replaced another program's DNS rules"), "{}", note);
     }
 
     /// The G29 case, from the other side: a tunnel is up, the client was
@@ -870,16 +870,16 @@ mod tests {
             probe_gave_up: false,
         };
 
-        let excluded = outcome_note(&with(egress::ClientEgress::Physical)).expect("сообщение");
-        assert!(excluded.contains("мимо него"), "{}", excluded);
+        let excluded = outcome_note(&with(egress::ClientEgress::Physical)).expect("message");
+        assert!(excluded.contains("bypasses it"), "{}", excluded);
         assert!(excluded.contains("400"), "{}", excluded);
-        assert!(!excluded.contains("не создавались"), "{}", excluded);
+        assert!(!excluded.contains("were not created"), "{}", excluded);
 
         // Antigravity was not running: the rules still go in, and the note says
         // the measurement is what is missing rather than claiming either way.
-        let unknown = outcome_note(&with(egress::ClientEgress::Unknown)).expect("сообщение");
-        assert!(unknown.contains("не запущен"), "{}", unknown);
-        assert!(!unknown.contains("не создавались"), "{}", unknown);
+        let unknown = outcome_note(&with(egress::ClientEgress::Unknown)).expect("message");
+        assert!(unknown.contains("is not running"), "{}", unknown);
+        assert!(!unknown.contains("were not created"), "{}", unknown);
 
         // No tunnel at all: nothing to explain, so nothing is said about one.
         let plain = DnsOutcome {
@@ -1055,7 +1055,7 @@ mod tests {
             assert!(pinned, "a tunnel is up but nothing was pinned");
         } else {
             assert!(!pinned, "no tunnel, so the block should not be there");
-            println!("(без VPN пиннинг не нужен — правила NRPT справляются сами)");
+            println!("(without a VPN, pinning is unnecessary — NRPT rules handle it)");
         }
     }
 }

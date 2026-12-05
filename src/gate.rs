@@ -692,8 +692,8 @@ fn watch(tx: Sender<Signal>, wake: Box<dyn Fn() + Send>) {
             // A scan that finds nothing does not disprove what the last one
             // found. The tail read is bounded (`HISTORY_TAIL`), so a client
             // writing hard can push a refusal that is still inside `RECENT` out
-            // of the bytes we look at - and flipping from "поймана" to "не
-            // встречалась" on that is a positive claim about the part of the
+            // of the bytes we look at - and flipping from "caught" to "not
+            // encountered" on that is a positive claim about the part of the
             // file nobody read. Only time retires a sighting, below.
             let h = crate::ls_log::history(&logs, RECENT, ANSWER_RECENT);
             let at = Instant::now();
@@ -930,7 +930,7 @@ mod tests {
     fn the_relays_record_counts_as_changed_only_where_it_shows() {
         let base = Report {
             at: 1_000,
-            route: "напрямую".into(),
+            route: "direct".into(),
             ..Report::default()
         };
         let later = Report {
@@ -939,7 +939,7 @@ mod tests {
         };
         assert!(base.same_state_as(&later));
         let rerouted = Report {
-            route: "релей".into(),
+            route: "relay".into(),
             ..base.clone()
         };
         assert!(!base.same_state_as(&rerouted));
@@ -951,7 +951,7 @@ mod tests {
             last_400: Some(Episode {
                 at: 1_010,
                 count: 1,
-                acted: "маршрут отложен".into(),
+                acted: "route deferred".into(),
                 ..Episode::default()
             }),
             ..base.clone()

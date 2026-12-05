@@ -37,7 +37,7 @@ pub fn run(manual: &[PathBuf]) -> Vec<String> {
         for job in jobs {
             match job.join() {
                 Ok(found) => errors.extend(found),
-                Err(_) => errors.push("Поток деактивации завершился аварийно".into()),
+                Err(_) => errors.push("Deactivation task terminated unexpectedly".into()),
             }
         }
     });
@@ -57,7 +57,7 @@ pub fn run(manual: &[PathBuf]) -> Vec<String> {
 #[cfg(windows)]
 fn ps(script: &str) -> Result<(), String> {
     let out = crate::utils::powershell(&format!("$ErrorActionPreference='Stop'; {script}"))
-        .ok_or("PowerShell: время ожидания истекло")?;
+        .ok_or("PowerShell timed out")?;
     if out.status.success() {
         Ok(())
     } else {
@@ -181,7 +181,7 @@ fn revert_install(inst: &Path) -> Vec<String> {
                     .any(|w| w == crate::endpoint::PROXY_ENV_VAR.as_bytes()) =>
             {
                 errors.push(format!(
-                    "{}: переименование прокси осталось в бинарном файле",
+                    "{}: proxy rename remains in the binary",
                     target.display()
                 ));
             }
@@ -223,7 +223,7 @@ fn remove_owned_dir(path: &Path) -> Result<(), String> {
             .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("AGUnlocker"));
     if !owned {
         return Err(format!(
-            "Отказ от удаления неожиданного пути: {}",
+            "Refusing to delete unexpected path: {}",
             path.display()
         ));
     }
@@ -231,7 +231,7 @@ fn remove_owned_dir(path: &Path) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(format!("{}: {e}", path.display())),
         Ok(meta) if meta.file_type().is_symlink() => {
-            Err(format!("Отказ от удаления ссылки: {}", path.display()))
+            Err(format!("Refusing to delete symlink: {}", path.display()))
         }
         Ok(_) => std::fs::remove_dir_all(path).map_err(|e| format!("{}: {e}", path.display())),
     }

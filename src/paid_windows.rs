@@ -33,16 +33,16 @@ fn clean_ps_error(stderr: &str, status: std::process::ExitStatus) -> String {
     }
     let msg = lines.join(" ");
     if msg.contains("Enable Windows Firewall for all profiles before enabling paid routing.") {
-        return "Включите брандмауэр Windows для всех профилей перед включением PAID.".into();
+        return "Enable Windows Firewall for all profiles before enabling PAID.".into();
     }
     if msg.contains("Claude Desktop already has a managed") {
-        return "В Claude Desktop уже задан управляемый прокси или PAC. AI Unlocker сохранил эту настройку.".into();
+        return "Claude Desktop already has a managed proxy or PAC configured. AI Unlocker preserved this setting.".into();
     }
     if msg.contains("Claude Desktop PAID policy failed verification.") {
-        return "Windows не подтвердила сохранение настройки PAID для Claude Desktop.".into();
+        return "Windows did not confirm that the PAID setting was saved for Claude Desktop.".into();
     }
     if msg.is_empty() {
-        format!("Настройка Windows завершилась со статусом {status}")
+        format!("Windows setup finished with status {status}")
     } else {
         msg
     }
@@ -53,7 +53,7 @@ fn ps(script: &str) -> Result<(), String> {
         &format!("$ErrorActionPreference='Stop'; {script}"),
         Duration::from_secs(75),
     )
-    .ok_or("Windows не ответила при настройке режима PAID")?;
+    .ok_or("Windows did not respond while configuring PAID mode")?;
     if output.status.success() {
         return Ok(());
     }
@@ -137,11 +137,11 @@ fn original_source(source: &str) -> Result<&str, String> {
     }
     let (_, after) = source
         .split_once(BOOTSTRAP_END_MARKER)
-        .ok_or_else(|| "Не удалось прочитать настройки запуска Antigravity IDE".to_string())?;
+        .ok_or_else(|| "Could not read Antigravity IDE launch settings".to_string())?;
     after
         .strip_prefix("\r\n")
         .or_else(|| after.strip_prefix('\n'))
-        .ok_or_else(|| "Не удалось прочитать настройки запуска Antigravity IDE".to_string())
+        .ok_or_else(|| "Could not read Antigravity IDE launch settings".to_string())
 }
 
 pub(crate) fn remove_bootstrap(path: &Path, source: &str) -> Result<bool, String> {
@@ -210,7 +210,7 @@ pub fn discover_apps(installs: &[crate::ops::InstallRow]) -> Vec<PaidAppStatus> 
                     None => (false, None),
                 },
                 PaidApp::AntigravityCli => find_ag("Antigravity CLI"),
-                PaidApp::AntigravityVscode => find_ag("Antigravity для VS Code"),
+                PaidApp::AntigravityVscode => find_ag("Antigravity for VS Code"),
                 PaidApp::ClaudeCode => match find_claude_code() {
                     Some(path) => (true, Some(path.display().to_string())),
                     None => (false, None),
@@ -278,19 +278,19 @@ fn set_electron_asar_integrity_fuse_in_bytes(data: &mut [u8], enabled: bool) -> 
     let pos = data
         .windows(ELECTRON_FUSES_SENTINEL.len())
         .position(|w| w == ELECTRON_FUSES_SENTINEL)
-        .ok_or_else(|| "В Gemini.exe не найден блок Electron fuses".to_string())?;
+        .ok_or_else(|| "Electron fuses block was not found in Gemini.exe".to_string())?;
     let len_idx = pos + ELECTRON_FUSES_SENTINEL.len() + 1;
     let fuses_len = *data
         .get(len_idx)
-        .ok_or_else(|| "Повреждён заголовок Electron fuses в Gemini.exe".to_string())?
+        .ok_or_else(|| "Electron fuses header in Gemini.exe is corrupted".to_string())?
         as usize;
     if fuses_len <= 4 {
-        return Err("Недостаточно флагов Electron fuses в Gemini.exe".into());
+        return Err("Gemini.exe has too few Electron fuse flags".into());
     }
     let fuse4_idx = pos + ELECTRON_FUSES_SENTINEL.len() + 2 + 4;
     let slot = data
         .get_mut(fuse4_idx)
-        .ok_or_else(|| "Индекс fuse #4 выходит за пределы Gemini.exe".to_string())?;
+        .ok_or_else(|| "Fuse index #4 is out of bounds for Gemini.exe".to_string())?;
     let target = if enabled { b'1' } else { b'0' };
     if *slot == target {
         return Ok(false);
@@ -314,11 +314,11 @@ fn set_electron_asar_integrity_fuse(exe: &Path, enabled: bool) -> Result<(), Str
 
 fn patch_gemini_main_bytes(bytes: &[u8], enable: bool) -> Result<Vec<u8>, String> {
     let source = std::str::from_utf8(bytes)
-        .map_err(|_| "src/main.js внутри Gemini app.asar не является UTF-8".to_string())?;
+        .map_err(|_| "src/main.js in Gemini app.asar is not UTF-8".to_string())?;
     let stripped = if source.starts_with(GEMINI_BOOTSTRAP_START) {
         let (_, after) = source
             .split_once(GEMINI_BOOTSTRAP_END)
-            .ok_or_else(|| "Не удалось разобрать заголовок AI Unlocker в Gemini app.asar".to_string())?;
+            .ok_or_else(|| "Could not parse the AI Unlocker header in Gemini app.asar".to_string())?;
         after
             .strip_prefix("\r\n")
             .or_else(|| after.strip_prefix('\n'))
@@ -336,7 +336,7 @@ fn configure_gemini_desktop(enable: bool) -> Result<(), String> {
     let dirs = gemini_install_dirs();
     if dirs.is_empty() {
         if enable {
-            return Err("Не найден каталог установки Gemini (app-*)".into());
+            return Err("Gemini installation directory (app-*) not found".into());
         }
         return Ok(());
     }
@@ -392,14 +392,14 @@ if ($pkg) {{
         quote(CLAUDE_FAMILY)
     );
     let output = crate::utils::powershell_within(&script, Duration::from_secs(8))
-        .ok_or("Windows не ответила при поиске Claude Desktop")?;
+        .ok_or("Windows did not respond while searching for Claude Desktop")?;
     if !output.status.success() {
         return Err(clean_ps_error(&String::from_utf8_lossy(&output.stderr), output.status));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let exe = PathBuf::from(stdout.trim());
     if !exe.is_absolute() || !exe.is_file() {
-        return Err("Не найден установленный MSIX-пакет Claude Desktop".into());
+        return Err("Installed Claude Desktop MSIX package not found".into());
     }
     Ok(exe)
 }
@@ -480,7 +480,7 @@ fn verify_paid_listener(port: u16) -> Result<(), String> {
     let known = crate::portcheck::listener_path(address)
         .is_some_and(|actual| actual.as_os_str().eq_ignore_ascii_case(relay.as_os_str()));
     if !known {
-        return Err("Windows не подтвердила, что порт PAID занят службой AI Unlocker.".into());
+        return Err("Windows did not confirm that the PAID port is occupied by the AI Unlocker service.".into());
     }
     Ok(())
 }
@@ -927,14 +927,14 @@ pub fn running_for(apps: &[PaidApp]) -> Result<Vec<&'static str>, String> {
     };
     let script = build_running_script(apps, &ide_exes);
     let output =
-        crate::utils::powershell(&script).ok_or("Windows не ответила при проверке открытых IDE")?;
+        crate::utils::powershell(&script).ok_or("Windows did not respond while checking for open IDEs")?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         crate::dns_forwarder::log_proxy(&format!(
             "running check failed ({}): {}",
             output.status, stderr
         ));
-        return Err("Не удалось проверить, какие IDE открыты".into());
+        return Err("Could not check which IDEs are open".into());
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let mut labels = Vec::new();
@@ -1089,7 +1089,7 @@ pub fn paid_apps_needing_restart() -> Vec<&'static str> {
 
 fn require_admin() -> Result<(), String> {
     if !crate::utils::is_admin() {
-        Err("Перезапустите AI Unlocker от администратора, чтобы применить правила Windows".into())
+        Err("Restart AI Unlocker as administrator to apply the Windows rules".into())
     } else {
         Ok(())
     }
@@ -1123,7 +1123,7 @@ struct ClaudeProxyBackup {
 
 fn enable_claude_code(proxy_url: &str) -> Result<(), String> {
     let Some(path) = claude_settings_path() else {
-        return Err("Не найден профиль пользователя для Claude Code".into());
+        return Err("Claude Code user profile not found".into());
     };
     enable_claude_code_at(&path, &claude_backup_path(), proxy_url)
 }
@@ -1135,21 +1135,21 @@ fn enable_claude_code_at(
 ) -> Result<(), String> {
     let mut root: serde_json::Value = match fs::read_to_string(settings_path) {
         Ok(text) if !text.trim().is_empty() => serde_json::from_str(&text)
-            .map_err(|error| format!("Не удалось прочитать {}: {error}", settings_path.display()))?,
+            .map_err(|error| format!("Could not read {}: {error}", settings_path.display()))?,
         Ok(_) => serde_json::json!({}),
         Err(err) if err.kind() == io::ErrorKind::NotFound => serde_json::json!({}),
         Err(err) => return Err(format!("{}: {err}", settings_path.display())),
     };
     let root_obj = root
         .as_object_mut()
-        .ok_or_else(|| format!("{} должен содержать JSON-объект", settings_path.display()))?;
+        .ok_or_else(|| format!("{} must contain a JSON object", settings_path.display()))?;
     if !root_obj.contains_key("env") {
         root_obj.insert("env".into(), serde_json::json!({}));
     }
     let env_obj = root_obj
         .get_mut("env")
         .and_then(serde_json::Value::as_object_mut)
-        .ok_or_else(|| format!("Поле env в {} не является объектом", settings_path.display()))?;
+        .ok_or_else(|| format!("The env field in {} is not an object", settings_path.display()))?;
 
     if !backup_path.exists() {
         let backup = ClaudeProxyBackup {
@@ -1331,13 +1331,13 @@ pub fn transition_apps(desired: &[PaidApp]) -> Result<(), String> {
     );
     let worker_err = fs::read_to_string(&err_path).ok();
     let _ = fs::remove_file(&err_path);
-    let output = output.ok_or("Windows не ответила при настройке режима PAID")?;
+    let output = output.ok_or("Windows did not respond while configuring PAID mode")?;
     if output.status.success() {
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     if output.status.code() == Some(1223) || stderr.contains("AIU_UAC_CANCELLED") {
-        return Err("Нужны права администратора — запрос UAC отменён.".into());
+        return Err("Administrator privileges are required — the UAC prompt was cancelled.".into());
     }
     if let Some(msg) = worker_err.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
         return Err(msg);
@@ -1364,7 +1364,7 @@ fn lock_transition() -> Result<fs::File, String> {
         .open(dir.join("paid-transition.lock"))
         .map_err(|error| error.to_string())?;
     file.try_lock().map_err(|error| match error {
-        fs::TryLockError::WouldBlock => "Дождитесь окончания настройки PAID.".into(),
+        fs::TryLockError::WouldBlock => "Wait for PAID setup to finish.".into(),
         fs::TryLockError::Error(error) => error.to_string(),
     })?;
     Ok(file)
@@ -1429,22 +1429,22 @@ impl StrictTargets {
         if apps.contains(&PaidApp::AntigravityIde) {
             targets.ides = installations();
             if targets.ides.is_empty() {
-                return Err("Поддерживаемая Antigravity IDE не найдена".into());
+                return Err("No supported Antigravity IDE was found".into());
             }
             let settings = crate::paid_ide_hub::settings_path()?;
             let mut listeners = Vec::new();
             for ide in &targets.ides {
-                let root = ide.exe.parent().ok_or("Не найден каталог Antigravity IDE")?;
+                let root = ide.exe.parent().ok_or("Antigravity IDE directory not found")?;
                 if crate::endpoint::ide_settings_path(root).as_deref() != Some(settings.as_path()) {
-                    return Err("Защита PAID поддерживает стандартный профиль Antigravity IDE".into());
+                    return Err("PAID protection supports the standard Antigravity IDE profile".into());
                 }
                 collect_programs(root, &mut targets.ide_programs).map_err(|error| error.to_string())?;
                 listeners.push(ide.exe.clone());
             }
-            let home = std::env::var_os("USERPROFILE").ok_or("Не найден профиль Windows")?;
+            let home = std::env::var_os("USERPROFILE").ok_or("Windows profile not found")?;
             let agy = PathBuf::from(home).join(r".gemini\bin\agy.exe");
             if !agy.is_file() {
-                return Err("Antigravity IDE ещё не установила backend agy.exe. Откройте IDE один раз и закройте её.".into());
+                return Err("Antigravity IDE has not installed the agy.exe backend yet. Open the IDE once, then close it.".into());
             }
             listeners.push(agy.clone());
             targets.ide_programs.push(agy);
@@ -1458,7 +1458,7 @@ impl StrictTargets {
             for (app, label) in [
                 (PaidApp::AntigravityDesktop, "Antigravity 2.0"),
                 (PaidApp::AntigravityCli, "Antigravity CLI"),
-                (PaidApp::AntigravityVscode, "Antigravity для VS Code"),
+                (PaidApp::AntigravityVscode, "Antigravity for VS Code"),
             ] {
                 if !apps.contains(&app) {
                     continue;
@@ -1469,7 +1469,7 @@ impl StrictTargets {
                     .filter(|path| path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")))
                     .collect();
                 if programs.is_empty() {
-                    return Err(format!("Не найдены сетевые компоненты {label} для защиты PAID"));
+                    return Err(format!("Network components for {label} were not found for PAID protection"));
                 }
                 if matches!(app, PaidApp::AntigravityDesktop | PaidApp::AntigravityCli) {
                     targets.desktop_programs.extend(programs.iter().cloned());
@@ -1480,26 +1480,26 @@ impl StrictTargets {
 
         if apps.contains(&PaidApp::ClaudeDesktop) {
             let exe = claude_msix_exe()?;
-            let root = exe.parent().ok_or("Не найден каталог Claude Desktop")?;
+            let root = exe.parent().ok_or("Claude Desktop directory not found")?;
             collect_programs(root, &mut targets.programs).map_err(|error| error.to_string())?;
             targets.packages.push(CLAUDE_FAMILY);
         }
         if apps.contains(&PaidApp::ClaudeCode) {
             let exe = find_claude_code()
                 .filter(|path| path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")))
-                .ok_or("Для защиты PAID требуется отдельный нативный claude.exe")?;
+                .ok_or("PAID protection requires the standalone native claude.exe")?;
             targets.programs.push(exe);
         }
         if apps.contains(&PaidApp::CodexCli) {
             codex_cli_path()
                 .filter(|path| path.is_file())
-                .ok_or("Для PAID нужна нативная установка Codex CLI для Windows.")?;
+                .ok_or("PAID requires a native Windows installation of Codex CLI.")?;
             targets.programs.extend(codex_cli_targets());
         }
         if apps.contains(&PaidApp::GeminiDesktop) {
             let exe = find_gemini_desktop()
-                .ok_or("Приложение Gemini не найдено в %LOCALAPPDATA%\\Google\\Gemini")?;
-            let root = exe.parent().ok_or("Не найден каталог Gemini")?;
+                .ok_or("Gemini app was not found in %LOCALAPPDATA%\\Google\\Gemini")?;
+            let root = exe.parent().ok_or("Gemini directory not found")?;
             collect_programs(root, &mut targets.programs).map_err(|error| error.to_string())?;
         }
         targets.programs = dedup_paths_canonical(targets.programs);
@@ -1550,7 +1550,7 @@ impl StrictTargets {
             };
             return match restore {
                 Ok(()) => Err(error),
-                Err(restore) => Err(format!("{error}. Восстановление состояния правил: {restore}")),
+                Err(restore) => Err(format!("{error}. Restoring rule state: {restore}")),
             };
         }
         verify_paid_listener(port)?;
@@ -1627,7 +1627,7 @@ fn ensure_antigravity_patched_in(
     for (app, label) in [
         (PaidApp::AntigravityDesktop, "Antigravity 2.0"),
         (PaidApp::AntigravityCli, "Antigravity CLI"),
-        (PaidApp::AntigravityVscode, "Antigravity для VS Code"),
+        (PaidApp::AntigravityVscode, "Antigravity for VS Code"),
     ] {
         if !apps.contains(&app) {
             continue;
@@ -1642,7 +1642,7 @@ fn ensure_antigravity_patched_in(
                 continue;
             }
             let msg = format!(
-                "{label}: найден непропатченный компонент ({}), применяю патч перед PAID",
+                "{label}: unpatched component found ({}); patching before enabling PAID",
                 inst.display()
             );
             crate::portable_log::write("paid", &msg);
@@ -1660,7 +1660,7 @@ fn ensure_antigravity_patched_in(
                     .map(|err| format!(" ({err})"))
                     .unwrap_or_default();
                 return Err(format!(
-                    "Не удалось автоматически пропатчить {label} перед включением PAID{detail}. Закройте {label} и повторите попытку."
+                    "Could not automatically patch {label} before enabling PAID{detail}. Close {label} and try again."
                 ));
             }
         }
@@ -1692,7 +1692,7 @@ pub fn apply_apps(desired: &[PaidApp]) -> Result<(), String> {
             return Err(license
                 .reason
                 .and_then(crate::paid::LicenseReason::user_message)
-                .unwrap_or("Для активации нужна выданная лицензия")
+                .unwrap_or("An issued license is required for activation")
                 .into());
         }
     }
@@ -1708,7 +1708,7 @@ pub fn apply_apps(desired: &[PaidApp]) -> Result<(), String> {
     } else if had_claude_desktop && !want_claude_desktop
         && !running_for(&[PaidApp::ClaudeDesktop])?.is_empty()
     {
-        return Err("Выйдите из Claude Desktop через значок в трее перед отключением PAID.".into());
+        return Err("Quit Claude Desktop using its system tray icon before disabling PAID.".into());
     }
 
     let next = (!desired.is_empty()).then(|| StrictTargets::find(&desired)).transpose()?;
@@ -1726,15 +1726,15 @@ pub fn apply_apps(desired: &[PaidApp]) -> Result<(), String> {
         && !had_ide
         && !running_for(&[PaidApp::AntigravityIde])?.is_empty()
     {
-        return Err("Закройте Antigravity IDE перед настройкой защиты PAID.".into());
+        return Err("Close Antigravity IDE before configuring PAID protection.".into());
     }
     let had_gemini = previous.contains(&PaidApp::GeminiDesktop);
     let want_gemini = desired.contains(&PaidApp::GeminiDesktop);
     if had_gemini != want_gemini && !running_for(&[PaidApp::GeminiDesktop])?.is_empty() {
         return Err(if want_gemini {
-            "Закройте приложение Gemini перед настройкой защиты PAID.".into()
+            "Close the Gemini app before configuring PAID protection.".into()
         } else {
-            "Закройте приложение Gemini перед отключением PAID.".into()
+            "Close the Gemini app before disabling PAID.".into()
         });
     }
 
@@ -1750,7 +1750,7 @@ pub fn apply_apps(desired: &[PaidApp]) -> Result<(), String> {
     }
     let port = if next.is_some() {
         crate::proxy::wait_for_our_paid_listener(Duration::from_secs(20))
-            .ok_or("Локальный прокси PAID не запустился")?
+            .ok_or("Local PAID proxy did not start")?
     } else {
         crate::proxy::paid_port()
     };
@@ -1783,7 +1783,7 @@ pub fn apply_apps(desired: &[PaidApp]) -> Result<(), String> {
             settings.local_proxy = false;
             settings.group_proxy = false;
             if !settings.save() {
-                return Err("Не удалось сохранить настройки Antigravity для PAID".into());
+                return Err("Could not save Antigravity settings for PAID".into());
             }
             crate::dns::remove_dns_nrpt_checked()?;
             crate::dns::invalidate_cache();
@@ -1814,7 +1814,7 @@ pub fn apply_apps(desired: &[PaidApp]) -> Result<(), String> {
             });
         return match restore {
             Ok(()) => Err(error),
-            Err(restore) => Err(format!("{error}. Восстановление прокси приложений: {restore}")),
+            Err(restore) => Err(format!("{error}. Restoring application proxy settings: {restore}")),
         };
     }
 
@@ -1846,7 +1846,7 @@ pub fn start() -> Result<(), String> {
         .map(|row| row.app)
         .collect();
     if found.is_empty() {
-        return Err("Поддерживаемые приложения для PAID не найдены".into());
+        return Err("No supported applications for PAID were found".into());
     }
     apply_apps(&found)
 }
@@ -2060,9 +2060,9 @@ try {{
         let fw = "Enable Windows Firewall for all profiles before enabling paid routing.\r\nстрока:1 символ:1\r\n";
         assert_eq!(
             clean_ps_error(fw, status),
-            "Включите брандмауэр Windows для всех профилей перед включением PAID."
+            "Enable Windows Firewall for all profiles before enabling PAID."
         );
-        assert!(clean_ps_error("", status).contains("Настройка Windows завершилась со статусом"));
+        assert!(clean_ps_error("", status).contains("Windows setup finished with status"));
     }
 
     #[test]

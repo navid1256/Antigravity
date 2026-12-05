@@ -75,7 +75,7 @@ pub fn answer_for(host: &str) -> Option<Ipv4Addr> {
 
 /// Whether gate connections are being taken here right now.
 ///
-/// Tied to the «Локальный прокси» switch: a user who turned the local proxy off
+/// Tied to the «Local proxy» switch: a user who turned the local proxy off
 /// asked for Antigravity not to go through it, and this is the same proxy by a
 /// different door.
 pub fn active() -> bool {
@@ -96,7 +96,7 @@ pub fn run() -> Result<(), String> {
         match bind_all() {
             Ok(listeners) => {
                 if said.is_some() {
-                    crate::dns_forwarder::log_proxy("локальные адреса гейт-хостов заняты");
+                    crate::dns_forwarder::log_proxy("local gate-host addresses are bound");
                     crate::gate::set_blocker("door", None);
                 }
                 break listeners;
@@ -104,7 +104,7 @@ pub fn run() -> Result<(), String> {
             Err(blocker) => {
                 if said.as_ref() != Some(&blocker) {
                     crate::dns_forwarder::log_proxy(&format!(
-                        "локальные адреса гейт-хостов не заняты: не занять {}: {} ({}{})",
+                        "could not bind local gate-host addresses: could not bind {}: {} ({}{})",
                         blocker.addr,
                         blocker.error,
                         blocker.cause,
@@ -136,7 +136,7 @@ pub fn run() -> Result<(), String> {
         h.join().ok();
     }
     BOUND.store(false, Ordering::Relaxed);
-    Err("слушатели остановились".to_string())
+    Err("listeners stopped".to_string())
 }
 
 /// Every listener or none: a door open for one gate host and shut for the other
@@ -180,7 +180,7 @@ fn hop(client: TcpStream, host: &'static str) {
     if OPENING.fetch_add(1, Ordering::SeqCst) >= MAX_OPENING {
         OPENING.fetch_sub(1, Ordering::SeqCst);
         crate::dns_forwarder::log_proxy(&format!(
-            "loopback {host}: превышен лимит подключений ({MAX_OPENING}) — возможна петля маршрутизации"
+            "loopback {host}: connection limit exceeded ({MAX_OPENING}) — possible routing loop"
         ));
         return;
     }
@@ -190,7 +190,7 @@ fn hop(client: TcpStream, host: &'static str) {
         Ok(up) => crate::proxy::splice(client, up),
         Err(why) => {
             crate::dns_forwarder::log_proxy(&format!(
-                "loopback {host}: соединение сброшено ({why})"
+                "loopback {host}: connection reset ({why})"
             ));
         }
     }
@@ -200,22 +200,22 @@ fn hop(client: TcpStream, host: &'static str) {
 fn open_hop(host: &'static str) -> Result<TcpStream, String> {
     let proxy_addr = crate::proxy::listen_addr();
     let mut up = TcpStream::connect_timeout(&proxy_addr, Duration::from_secs(3))
-        .map_err(|e| format!("нет связи с локальным прокси {proxy_addr}: {e}"))?;
+        .map_err(|e| format!("could not connect to local proxy {proxy_addr}: {e}"))?;
     up.set_read_timeout(Some(ROUTE_BUDGET)).ok();
     up.write_all(
         format!("CONNECT {host}:{PORT} HTTP/1.1\r\nHost: {host}:{PORT}\r\n\r\n").as_bytes(),
     )
-    .map_err(|e| format!("ошибка записи: {e}"))?;
+    .map_err(|e| format!("write error: {e}"))?;
     let mut head = Vec::with_capacity(64);
     let mut byte = [0u8; 1];
     while !head.ends_with(b"\r\n\r\n") {
         if head.len() > 4096 {
-            return Err("слишком длинный ответ".to_string());
+            return Err("response is too long".to_string());
         }
         match up.read(&mut byte) {
-            Ok(0) => return Err("локальный прокси закрыл соединение".to_string()),
+            Ok(0) => return Err("local proxy closed the connection".to_string()),
             Ok(_) => head.push(byte[0]),
-            Err(e) => return Err(format!("ошибка чтения: {e}")),
+            Err(e) => return Err(format!("read error: {e}")),
         }
     }
     // Every route refused: closing the client's connection is the answer. It
@@ -223,7 +223,7 @@ fn open_hop(host: &'static str) -> Result<TcpStream, String> {
     if status_is_200(&head) {
         Ok(up)
     } else {
-        Err(format!("прокси ответил: {}", status_line(&head)))
+        Err(format!("proxy response: {}", status_line(&head)))
     }
 }
 
@@ -231,7 +231,7 @@ fn status_line(head: &[u8]) -> String {
     let line = head.split(|b| *b == b'\n').next().unwrap_or_default();
     let text = String::from_utf8_lossy(line).trim().to_string();
     if text.is_empty() {
-        "пустой статус".to_string()
+        "empty status".to_string()
     } else {
         text
     }
@@ -291,6 +291,6 @@ mod tests {
             status_line(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"),
             "HTTP/1.1 502 Bad Gateway"
         );
-        assert_eq!(status_line(b"\r\n"), "пустой статус");
+        assert_eq!(status_line(b"\r\n"), "empty status");
     }
 }

@@ -82,7 +82,7 @@ impl Kind {
             #[cfg(windows)]
             Kind::Dx12 => "DirectX 12",
             #[cfg(windows)]
-            Kind::Warp => "DirectX 12 (программный)",
+            Kind::Warp => "DirectX 12 (software)",
             #[cfg(not(windows))]
             Kind::Wgpu => "Vulkan/GL",
             Kind::Gl => "OpenGL",
@@ -129,7 +129,7 @@ impl Kind {
                         })
                         .cloned()
                         .ok_or_else(|| {
-                            "программный адаптер DirectX 12 (WARP) не найден".to_string()
+                            "DirectX 12 software adapter (WARP) was not found".to_string()
                         })
                 }));
             }
@@ -308,7 +308,7 @@ pub fn install() {
         }
         crate::utils::message_box(
             crate::APP_NAME,
-            &format!("Программа аварийно завершилась.\n\n{what}"),
+            &format!("The program crashed.\n\n{what}"),
         );
     }));
 }

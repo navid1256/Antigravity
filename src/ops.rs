@@ -71,13 +71,13 @@ impl Cap {
 
     pub fn title(self) -> &'static str {
         match self {
-            Cap::ClientPatch => "Разблокировать вход в аккаунт",
-            Cap::Watchdog => "Автопатч Antigravity",
-            Cap::Dns => "Обход через DNS",
-            Cap::LocalProxy => "Локальный прокси",
-            Cap::OwnProxy => "Свой HTTP-прокси",
-            Cap::GroupProxy => "Лицензия FREE",
-            Cap::DnsRotation => "Ротация DNS-серверов",
+            Cap::ClientPatch => "Unlock account sign-in",
+            Cap::Watchdog => "Auto-patch Antigravity",
+            Cap::Dns => "Bypass via DNS",
+            Cap::LocalProxy => "Local proxy",
+            Cap::OwnProxy => "Custom HTTP proxy",
+            Cap::GroupProxy => "FREE license",
+            Cap::DnsRotation => "DNS server rotation",
         }
     }
 }
@@ -95,7 +95,7 @@ pub enum State {
     /// Not a flavour of `Partial`, and the difference is a bug that shipped:
     /// `is_on()` is true for `Partial`, so a switch whose off state was described
     /// with one drew itself back **on** the moment the worker's snapshot landed —
-    /// «Сверять TLS» and «Ротация» could not be turned off at all, while the log
+    /// «Verify TLS» and «Rotation» could not be turned off at all, while the log
     /// said they had been. A note is a note; whether the thing is on is a
     /// separate question and now has a separate variant.
     OffNote(String),
@@ -171,7 +171,7 @@ pub enum VpnSeen {
     /// an absence of evidence as evidence (the resolver rule in CLAUDE.md). The
     /// window opens before Antigravity is started far more often than not, so
     /// the message every VPN user got was the confident and usually wrong «VPN
-    /// активен, но Antigravity идёт мимо него». What the layer *does* is
+    /// is active, but Antigravity bypasses it». What the layer *does* is
     /// unchanged: no measurement still means the rules go in (S37).
     Unmeasured,
 }
@@ -417,8 +417,8 @@ struct Ctx {
     /// What makes `Scan::Settings` possible: a switch that only writes a field of
     /// `settings.json` cannot have changed a scheduled task, an NRPT rule or an
     /// environment variable, so re-asking Windows about all three is pure latency
-    /// — and it was about two seconds of it per flip, which is what «слишком
-    /// много времени» was.
+    /// — and it was about two seconds of it per flip, which is what «too
+    /// much time» was.
     last: Option<Status>,
     /// The raw pair `read_dns` needs, kept from the last system scan so the DNS
     /// row can be recomputed for a new `vpn_detect` without going near PowerShell.
@@ -551,7 +551,7 @@ fn run_worker(
                 push_status(&mut ctx, Scan::Settings);
             }
             Cmd::DeepRefresh => {
-                ctx.busy(Some("Проверка установок"));
+                ctx.busy(Some("Checking installations"));
                 push_status(&mut ctx, Scan::Deep);
                 ctx.busy(None);
             }
@@ -594,7 +594,7 @@ fn run_worker(
                 {
                     let _ = crate::launch_guard::uninstall();
                 }
-                ctx.busy(Some("Проверка установок"));
+                ctx.busy(Some("Checking installations"));
                 push_status(&mut ctx, Scan::Deep);
                 // The path the user just pointed at is an install found at last.
                 if auto_patch_found(&mut ctx) {
@@ -603,16 +603,16 @@ fn run_worker(
                 ctx.busy(None);
             }
             Cmd::PatchInstall(p) => {
-                ctx.busy(Some("Патч"));
+                ctx.busy(Some("Patch"));
                 let label = crate::install_label(&p);
                 if !patch_found(&mut ctx, vec![(label, p)]) {
-                    ctx.log(Level::Warn, format!("{}: патч не записан, см. выше", label));
+                    ctx.log(Level::Warn, format!("{}: patch was not written; see above", label));
                 }
                 push_status(&mut ctx, Scan::Deep);
                 ctx.busy(None);
             }
             Cmd::UnpatchInstall(p) => {
-                ctx.busy(Some("Снятие патча"));
+                ctx.busy(Some("Removing patch"));
                 unpatch_single_install(&mut ctx, &p);
                 push_status(&mut ctx, Scan::Deep);
                 ctx.busy(None);
@@ -623,7 +623,7 @@ fn run_worker(
                 push_status(&mut ctx, Scan::System);
             }
             Cmd::SetOwnProxy { text, enable } => {
-                ctx.busy(Some("Проверка прокси"));
+                ctx.busy(Some("Checking proxy"));
                 let enable = enable
                     || ctx.settings.own_proxy_enabled
                     || ctx.last.as_ref().is_some_and(|status| status.own_proxy.is_on());
@@ -638,7 +638,7 @@ fn run_worker(
                 push_status(&mut ctx, Scan::Settings);
             }
             Cmd::SetGroupKey { text, enable } => {
-                ctx.busy(Some("Проверка ключа"));
+                ctx.busy(Some("Checking key"));
                 let result = set_group_key(&mut ctx, &text, enable);
                 if result.is_ok() {
                     push_status(&mut ctx, scan_after(Cap::GroupProxy));
@@ -647,16 +647,16 @@ fn run_worker(
                 ctx.busy(None);
             }
             Cmd::EnableAll => {
-                ctx.busy(Some("Включаю"));
+                ctx.busy(Some("Enabling"));
                 enable_all(&mut ctx);
                 ctx.settings.save();
                 push_status(&mut ctx, Scan::Deep);
                 ctx.busy(None);
             }
             Cmd::Deactivate => {
-                ctx.busy(Some("Полная деактивация"));
+                ctx.busy(Some("Full deactivation"));
                 if cfg!(windows) && !is_admin() {
-                    ctx.log(Level::Err, "Для полной деактивации запустите анлокер от администратора.");
+                    ctx.log(Level::Err, "Run the unlocker as administrator to fully deactivate it.");
                     ctx.busy(None);
                     continue;
                 }
@@ -668,14 +668,14 @@ fn run_worker(
                 ctx.settings.group_proxy = false;
                 ctx.settings.own_proxy_enabled = false;
                 if !ctx.settings.save() {
-                    ctx.log(Level::Err, "Не удалось сохранить отключение автопатча; откат не начат.");
+                    ctx.log(Level::Err, "Could not save the auto-patch disabled setting; rollback was not started.");
                     ctx.busy(None);
                     continue;
                 }
                 let mut errors = crate::deactivate::run(&ctx.settings.manual_paths);
                 #[cfg(windows)]
                 if let Err(error) = crate::windows_shell::startup(Some(false)) {
-                    errors.push(format!("Автозапуск AI Unlocker: {error}"));
+                    errors.push(format!("AI Unlocker startup: {error}"));
                 }
                 if errors.is_empty() {
                     let _ = ctx.events.send(Event::Deactivated);
@@ -685,12 +685,12 @@ fn run_worker(
                 for error in errors {
                     ctx.log(Level::Err, error);
                 }
-                ctx.log(Level::Warn, "Деактивация не завершена. Устраните ошибки и повторите.");
+                ctx.log(Level::Warn, "Deactivation is incomplete. Fix the errors and try again.");
                 push_status(&mut ctx, Scan::Deep);
                 ctx.busy(None);
             }
             Cmd::Repair => {
-                ctx.busy(Some("Чиню службу обхода"));
+                ctx.busy(Some("Repairing the bypass service"));
                 repair(&mut ctx);
                 ctx.settings.save();
                 push_status(&mut ctx, Scan::System);
@@ -702,8 +702,8 @@ fn run_worker(
                 ctx.log(
                     Level::Info,
                     match first_enabled_provider(&ctx.settings) {
-                        Some(n) => format!("Порядок DNS изменён, первый — {}", n),
-                        None => "Порядок DNS изменён.".to_string(),
+                        Some(n) => format!("DNS order changed; first — {}", n),
+                        None => "DNS order changed.".to_string(),
                     },
                 );
                 // The order is ours alone — nothing on the machine changed, so
@@ -718,18 +718,18 @@ fn run_worker(
                     ctx.settings.set_provider_enabled(&name, true);
                     ctx.log(
                         Level::Warn,
-                        "Нельзя отключить все DNS-серверы — хотя бы один должен остаться.",
+                        "Cannot disable all DNS servers — at least one must remain enabled.",
                     );
                 } else {
                     ctx.log(
                         Level::Info,
                         format!(
-                            "DNS-сервер {} {}",
+                            "DNS-server {} {}",
                             name,
                             if on {
-                                "включён"
+                                "enabled"
                             } else {
-                                "отключён"
+                                "is off"
                             }
                         ),
                     );
@@ -774,15 +774,15 @@ fn startup_housekeeping(ctx: &mut Ctx) {
         {
             false
         } else {
-            ctx.busy(Some("Настраиваем защиту PAID…"));
+            ctx.busy(Some("Configuring PAID protection…"));
             match crate::paid_windows::transition_apps(&apps) {
                 Ok(()) => {
                     ctx.settings = Settings::load();
-                    ctx.log(Level::Ok, "Защита PAID применена автоматически.");
+                    ctx.log(Level::Ok, "PAID protection was applied automatically.");
                 }
                 Err(error) => ctx.log(
                     Level::Err,
-                    format!("Автоматическая настройка защиты PAID: {error}"),
+                    format!("Automatic PAID protection setup: {error}"),
                 ),
             }
             ctx.busy(None);
@@ -806,9 +806,9 @@ fn startup_housekeeping(ctx: &mut Ctx) {
             set_watchdog(ctx, true);
         }
         match crate::sidecar::reap_orphans() {
-            Ok(n) if n > 0 => ctx.log(Level::Info, format!("Закрыто осиротевших процессов Antigravity: {n}")),
+            Ok(n) if n > 0 => ctx.log(Level::Info, format!("Closed orphaned Antigravity processes: {n}")),
             Ok(_) => {},
-            Err(e) => ctx.log(Level::Warn, format!("Не удалось убрать фоновые процессы: {e}")),
+            Err(e) => ctx.log(Level::Warn, format!("Could not remove background processes: {e}")),
         }
     }
     let before = dns::is_nrpt_applied();
@@ -817,8 +817,8 @@ fn startup_housekeeping(ctx: &mut Ctx) {
     if before && !dns::is_nrpt_applied() {
         ctx.log(
             Level::Warn,
-            "Antigravity идёт через активный VPN — правила DNS сняты, чтобы не перебивать \
-             ваш туннель. Выключите VPN и включите «Обход через DNS» заново.",
+            "Antigravity uses the active VPN — DNS rules removed to avoid overriding \
+             your tunnel. Turn off the VPN and enable «Bypass via DNS» again.",
         );
     }
 }
@@ -831,7 +831,7 @@ fn refresh_installed_services(ctx: &mut Ctx) {
     }
     #[cfg(windows)]
     if !is_admin() {
-        ctx.log(Level::Info, "Для обновления фоновых служб перезапустите AI Unlocker от имени администратора.");
+        ctx.log(Level::Info, "Restart AI Unlocker as administrator to update background services.");
         return;
     }
     let result = if relay {
@@ -840,7 +840,7 @@ fn refresh_installed_services(ctx: &mut Ctx) {
         background::enable_watchdog()
     };
     if let Err(error) = result {
-        ctx.log(Level::Warn, format!("Не удалось обновить фоновую службу: {error}"));
+        ctx.log(Level::Warn, format!("Could not update the background service: {error}"));
     }
 }
 
@@ -978,9 +978,9 @@ impl Status {
         }
         let ag_paid = active_paid.iter().any(|app| app.is_antigravity());
         if ag_paid {
-            self.dns = State::Blocked("Активен Antigravity PAID".into());
-            self.local_proxy = State::Blocked("Активен Antigravity PAID".into());
-            self.group_proxy = State::Blocked("Не требуется: активен PAID".into());
+            self.dns = State::Blocked("Antigravity PAID is active".into());
+            self.local_proxy = State::Blocked("Antigravity PAID is active".into());
+            self.group_proxy = State::Blocked("Not needed: PAID is active".into());
         } else {
             self.group_proxy = if s.group_proxy_wanted() && crate::group::key_rejected() {
                 State::Partial(crate::group::KEY_DEAD_NOTE.into())
@@ -996,8 +996,8 @@ impl Status {
             // rotation off, so the switch says which it is rather than leaving
             // the user to count down the list.
             State::OffNote(match first_enabled_provider(s) {
-                Some(name) => format!("используется только {}", name),
-                None => "ни один сервер не включён".to_string(),
+                Some(name) => format!("using only {}", name),
+                None => "no servers are enabled".to_string(),
             })
         };
         self.providers = crate::resolvers::ordered_provider_names()
@@ -1056,14 +1056,14 @@ fn read_status(ctx: &mut Ctx, deep: bool) -> Status {
         // Not inspected yet, or nothing found. Fall back to what the user asked
         // for rather than claiming knowledge we do not have.
         if ctx.settings.client_patch {
-            State::Partial("состояние ещё не проверено".into())
+            State::Partial("status has not been checked yet".into())
         } else {
             State::Off
         }
     } else if patched.iter().all(|p| *p) {
         State::On
     } else if patched.iter().any(|p| *p) {
-        State::Partial("пропатчены не все установки".into())
+        State::Partial("not all installations are patched".into())
     } else {
         State::Off
     };
@@ -1155,24 +1155,24 @@ fn measure_vpn() -> (VpnSeen, Option<crate::egress::ClientEgress>) {
 /// not a change worth a line: it says only that Antigravity stopped running.
 fn vpn_change_line(now: VpnSeen) -> Option<&'static str> {
     match now {
-        VpnSeen::None => Some("VPN отключён — обход снова работает сам."),
+        VpnSeen::None => Some("VPN is off — the bypass is working on its own again."),
         VpnSeen::CarryingClient => Some(
-            "Antigravity пошёл через VPN — снятие ошибки 400 теперь зависит от вашего сервера.",
+            "Antigravity now uses the VPN — bypassing error 400 depends on your server.",
         ),
-        VpnSeen::NotCarryingClient => Some("Трафик Antigravity идёт мимо VPN — обход применяется."),
+        VpnSeen::NotCarryingClient => Some("Antigravity traffic bypasses the VPN — the bypass applies."),
         VpnSeen::ViaLocalProxy => Some(
-            "Antigravity ходит через локальный прокси — до серверов Google \
-             соединение открывает служба обхода, а не он сам.",
+            "Antigravity uses the local proxy — connections to Google servers Google \
+             are opened by the bypass service on its behalf.",
         ),
         VpnSeen::PartlyCarryingClient => {
-            Some("Часть трафика Antigravity пошла через VPN, часть идёт мимо.")
+            Some("Some Antigravity traffic uses the VPN, and some bypasses it.")
         }
         VpnSeen::Unmeasured => None,
     }
 }
 
 /// Windows registers the watcher as a machine task, which takes UAC; on Linux
-/// it is a user unit and anyone may have it. Without this the «Включить всё»
+/// it is a user unit and anyone may have it. Without this the «Enable all»
 /// path and the patch switch skipped auto-patch for every non-root user, and the
 /// row stayed off for good.
 fn watchdog_allowed(admin: bool) -> bool {
@@ -1183,7 +1183,7 @@ fn read_watchdog(admin: bool) -> State {
     if background::is_watchdog_enabled() {
         State::On
     } else if !admin && cfg!(target_os = "windows") {
-        State::Blocked("нужны права администратора".into())
+        State::Blocked("administrator rights required".into())
     } else {
         State::Off
     }
@@ -1205,8 +1205,8 @@ fn probe_dns() -> (bool, bool) {
 /// `is_running` matches `ag_dns.exe` in the task list, and the watchdog is a
 /// second process with that same image name - so a relay that died on startup
 /// still read as running for as long as its watchdog lived (P54). A field
-/// report printed both halves of that contradiction in one paste: «Служба:
-/// запущена» over «Записи нет — служба не запущена или старая». The relay
+/// report printed both halves of that contradiction in one paste: «Service:
+/// running» over «No record — the service is not running or is outdated». The relay
 /// writes `gate.json` from its first moment (`gate::note_started`) and on every
 /// warm pass; the watchdog never writes it.
 ///
@@ -1233,22 +1233,22 @@ fn dns_state(
         // The rules name the relay first (I5). Rules without it resolve through
         // the fallback providers only, which works but is not what was asked
         // for — and it is exactly what a crashed relay looks like.
-        (true, false) => State::Partial("правила стоят, служба не запущена".into()),
+        (true, false) => State::Partial("rules installed, service is not running".into()),
         // A service that runs for the sake of a route (own proxy, group, exits)
         // is not a half-installed DNS layer: the DNS switch is off, and drawing
         // it as `Partial` - which reads as on - made it impossible to switch off
         // while any route kept the service up.
         (false, true) if !wanted => {
             if !admin && cfg!(target_os = "windows") {
-                State::Blocked("нужны права администратора".into())
+                State::Blocked("administrator rights required".into())
             } else {
                 State::Off
             }
         }
-        (false, true) => State::Partial("служба работает, правил нет".into()),
+        (false, true) => State::Partial("service is running, rules are missing".into()),
         (false, false) => {
             if !admin && cfg!(target_os = "windows") {
-                State::Blocked("нужны права администратора".into())
+                State::Blocked("administrator rights required".into())
             } else {
                 State::Off
             }
@@ -1262,8 +1262,8 @@ fn dns_state(
 /// Both halves, because the two readers of this route are not the same process.
 /// The relay obeys `settings.local_proxy` and nothing else; the window used to
 /// draw the switch from the environment alone, so a variable that outlived a
-/// failed removal made the window say «вкл» in the same minute the service
-/// logged «выключена в настройках», with nothing on screen to explain it or
+/// failed removal made the window say «on» in the same minute the service
+/// logged «disabled in settings», with nothing on screen to explain it or
 /// any way for the user to act on it (G74, two field reports on `2.15.1`).
 fn read_local_proxy(settings: &Settings) -> State {
     let url = proxy::proxy_url();
@@ -1272,7 +1272,7 @@ fn read_local_proxy(settings: &Settings) -> State {
         // leaving both set silently hijacks a proxy the user configured on
         // purpose. Theirs means ours stays off - whatever the setting says.
         let _ = foreign;
-        return State::Blocked("в системе задан свой прокси".into());
+        return State::Blocked("a custom system proxy is configured".into());
     }
     local_proxy_state(settings.local_proxy, endpoint::proxy_env_is_ours())
 }
@@ -1290,11 +1290,11 @@ fn local_proxy_state(wanted: bool, ours: bool) -> State {
         // answers, and `repair` does the same while the window is open. An
         // on-ish state, so `Partial` and never `OffNote` - the switch has to
         // stay switchable (G41).
-        (true, false) => State::Partial("переменная ещё не выставлена".into()),
+        (true, false) => State::Partial("variable has not been set yet".into()),
         // Off, and the variable is still there: a removal that did not land.
         // The relay takes it off within a minute now; saying so beats a switch
         // that contradicts the service's own log.
-        (false, true) => State::OffNote("переменная ещё не снята".into()),
+        (false, true) => State::OffNote("variable has not been removed yet".into()),
         (false, false) => State::Off,
     }
 }
@@ -1320,7 +1320,7 @@ const INSTALL_KINDS: [&str; 4] = [
     "Antigravity 2.0",
     "Antigravity IDE",
     "Antigravity CLI",
-    "Antigravity для VS Code",
+    "Antigravity for VS Code",
 ];
 
 pub fn collect_install_rows_fast() -> Vec<InstallRow> {
@@ -1407,7 +1407,7 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
     if cap.needs_admin() && !is_admin() {
         ctx.log(
             Level::Err,
-            "Нужны права администратора. Нажмите «Перезапустить от имени администратора».",
+            "Administrator rights required. Click «Restart as administrator».",
         );
         return;
     }
@@ -1443,7 +1443,7 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
             if !ctx.settings.save() {
                 ctx.log(
                     Level::Warn,
-                    "Настройки не сохранились (файл занят?) — автопатч может вернуть патч. Выключите и «Автопатч».",
+                    "Settings were not saved (file busy?) — auto-patch may reapply the patch. Turn off «Auto-patch» too».",
                 );
             }
             disable_client_patch(ctx);
@@ -1478,7 +1478,7 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
             if on {
                 let text = ctx.settings.own_proxy.clone();
                 let result = if text.trim().is_empty() {
-                    Err("Укажите адрес своего прокси в настройках.".into())
+                    Err("Set your proxy address in Settings.".into())
                 } else {
                     set_own_proxy(ctx, &text, true)
                 };
@@ -1489,10 +1489,10 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
                 match upstream::try_clear() {
                     Ok(()) => {
                         ctx.settings.own_proxy_enabled = false;
-                        ctx.log(Level::Ok, "Свой прокси отключён.");
+                        ctx.log(Level::Ok, "Custom proxy disabled.");
                         release_route_carrier(ctx);
                     }
-                    Err(error) => ctx.log(Level::Err, format!("Свой прокси не отключён: {error}")),
+                    Err(error) => ctx.log(Level::Err, format!("Could not disable the custom proxy: {error}")),
                 }
             }
         }
@@ -1503,29 +1503,29 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
             ctx.log(
                 Level::Ok,
                 if on {
-                    "Ротация включена — запрос идёт ко всем включённым серверам, ответ сверяется с эталонным."
+                    "Rotation enabled — queries go to all enabled servers, and answers are checked against the reference resolver."
                         .to_string()
                 } else {
                     match first_enabled_provider(&ctx.settings) {
                         Some(name) => format!(
-                            "Ротация выключена — используется только {}. Запасных серверов не будет.",
+                            "Rotation disabled — using only {}. There will be no fallback servers.",
                             name
                         ),
-                        None => "Ротация выключена, но все серверы отключены.".to_string(),
+                        None => "Rotation disabled, but all servers are disabled.".to_string(),
                     }
                 },
             );
         }
         (Cap::GroupProxy, on) => {
             if on && !ctx.settings.group_proxy_configured() {
-                ctx.log(Level::Warn, "Добавьте код для прокси из группы.");
+                ctx.log(Level::Warn, "Add a group proxy code.");
                 return;
             }
             if ctx.settings.group_proxy != on {
                 let mut settings = ctx.settings.clone();
                 settings.group_proxy = on;
                 if !settings.save() {
-                    ctx.log(Level::Err, "Не удалось сохранить состояние FREE.");
+                    ctx.log(Level::Err, "Could not save the FREE status.");
                     return;
                 }
                 ctx.settings = settings;
@@ -1533,9 +1533,9 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
             ctx.log(
                 Level::Ok,
                 if on {
-                    "Прокси из группы включён."
+                    "Group proxy enabled."
                 } else {
-                    "Прокси из группы выключен."
+                    "Group proxy disabled."
                 },
             );
             if on {
@@ -1549,7 +1549,7 @@ fn apply(ctx: &mut Ctx, cap: Cap, on: bool) {
 
 // --- the two buttons --------------------------------------------------------
 
-/// «Включить всё». Each part only if it is not on already, and in the order the
+/// «Enable all». Each part only if it is not on already, and in the order the
 /// switches themselves need: the patch first (it closes Antigravity, so nothing
 /// is holding a file), then the relay (I5 - the rules name it), the proxy
 /// variable only once something answers on its port (I53), and auto-patch last,
@@ -1570,7 +1570,7 @@ fn enable_all(ctx: &mut Ctx) {
         }
         ctx.log(
             Level::Ok,
-            "Готово. Для Antigravity активен режим PAID.",
+            "Done. PAID mode is active for Antigravity.",
         );
         return;
     }
@@ -1585,7 +1585,7 @@ fn enable_all(ctx: &mut Ctx) {
             // for a patch that is off too, with the bypass already running.
             ctx.log(
                 Level::Warn,
-                "Обход ошибки 400 не включён: нужны права администратора. Нажмите «Перезапустить от имени администратора».",
+                "Error 400 bypass is off: administrator rights required. Click «Restart as administrator».",
             );
             return;
         }
@@ -1603,7 +1603,7 @@ fn enable_all(ctx: &mut Ctx) {
     }
     ctx.log(
         Level::Ok,
-        "Готово. Откройте Antigravity и напишите что-нибудь в чат — здесь появится подтверждение, что модель ответила.",
+        "Done. Open Antigravity and send a chat message — confirmation will appear here when the model responds.",
     );
 }
 
@@ -1613,7 +1613,7 @@ fn patch_is_on(ctx: &Ctx) -> bool {
         .is_some_and(|s| s.client_patch == State::On)
 }
 
-/// «Починить». The service is the part that can stop on its own - a crash the
+/// «Repair». The service is the part that can stop on its own - a crash the
 /// task's restart policy gave up on, a relay older than this build, an antivirus
 /// that ate the copy in `%ProgramData%` - and every one of those is fixed by
 /// installing it again and putting its rules and variable back.
@@ -1621,24 +1621,24 @@ fn repair(ctx: &mut Ctx) {
     if cfg!(target_os = "windows") && !is_admin() {
         ctx.log(
             Level::Err,
-            "Нужны права администратора. Нажмите «Перезапустить от имени администратора».",
+            "Administrator rights required. Click «Restart as administrator».",
         );
         return;
     }
     // `ensure_running` reinstalls only a copy that differs from this build;
     // a relay that is merely stopped or outdated needs the full `enable`.
     if let Err(e) = background::enable() {
-        ctx.log(Level::Err, format!("Служба обхода не запустилась: {}", e));
+        ctx.log(Level::Err, format!("Bypass service did not start: {}", e));
         return;
     }
-    ctx.log(Level::Ok, "Служба обхода переустановлена и запущена.");
+    ctx.log(Level::Ok, "Bypass service reinstalled and started.");
     #[cfg(windows)]
     {
         let apps = crate::paid::active_apps();
         if !apps.is_empty() {
             match crate::paid_windows::apply_apps(&apps) {
-                Ok(()) => ctx.log(Level::Ok, "Защита PAID применена."),
-                Err(error) => ctx.log(Level::Err, format!("Не удалось применить защиту PAID: {error}")),
+                Ok(()) => ctx.log(Level::Ok, "PAID protection applied."),
+                Err(error) => ctx.log(Level::Err, format!("Could not apply PAID protection: {error}")),
             }
             if apps.iter().any(|app| app.is_antigravity()) {
                 return;
@@ -1690,10 +1690,10 @@ fn settle_decline(ctx: &mut Ctx) {
 /// and Desktop restarts its language server by itself and reloads the window,
 /// which is what brings a black window back to life.
 fn auto_patch_found(ctx: &mut Ctx) -> bool {
-    // Only while the switch is drawn on («при включенной опции»). Its state is
+    // Only while the switch is drawn on («while the option is enabled»). Its state is
     // the standalone task, which a user without admin rights cannot have and
-    // which `disable_dns` takes down with the relay («вернётся вместе с
-    // обходом»); patching behind a switch that reads off is the surprise the
+    // which `disable_dns` takes down with the relay («will return with the
+    // bypass»); patching behind a switch that reads off is the surprise the
     // switch exists to rule out.
     let switch_on = ctx.last.as_ref().is_some_and(|s| s.watchdog.is_on());
     if !switch_on || !ctx.settings.auto_patch_wanted() {
@@ -1721,7 +1721,7 @@ fn patch_found(ctx: &mut Ctx, found: Vec<(&'static str, PathBuf)>) -> bool {
         return false;
     }
 
-    ctx.busy(Some("Автопатч"));
+    ctx.busy(Some("Auto-patch"));
     let mut wrote = false;
     for (label, inst) in found {
         // Never a password prompt nobody asked for: the automatic pass leaves a
@@ -1730,7 +1730,7 @@ fn patch_found(ctx: &mut Ctx, found: Vec<(&'static str, PathBuf)>) -> bool {
             ctx.log(
                 Level::Warn,
                 format!(
-                    "Автопатч: {} — установка принадлежит root. Нажмите «Включить всё» и введите пароль.",
+                    "Auto-patch: {} — installation owned by root. Click «Enable all» and enter the password.",
                     label
                 ),
             );
@@ -1753,14 +1753,14 @@ fn patch_found(ctx: &mut Ctx, found: Vec<(&'static str, PathBuf)>) -> bool {
             wrote = true;
             ctx.log(
                 Level::Ok,
-                format!("Автопатч: {} — патч наложен ({})", label, where_),
+                format!("Auto-patch: {} — patch applied ({})", label, where_),
             );
         }
         if let Some(e) = failed {
             ctx.log(
                 Level::Warn,
                 format!(
-                    "Автопатч: {} — не удалось записать ({}). Закройте Antigravity и нажмите «Включить всё».",
+                    "Auto-patch: {} — could not write ({}). Close Antigravity and click «Enable all».",
                     label, e
                 ),
             );
@@ -1770,7 +1770,7 @@ fn patch_found(ctx: &mut Ctx, found: Vec<(&'static str, PathBuf)>) -> bool {
             ctx.log(
                 Level::Warn,
                 format!(
-                    "Автопатч: {} — эта сборка Antigravity анлокеру ещё не знакома, файлы не тронуты. Нужна новая версия анлокера. [{}]",
+                    "Auto-patch: {} — this Antigravity build is not yet recognized by the unlocker; files were not changed. Update the unlocker. [{}]",
                     label,
                     patch_binary::describe_targets(&inst)
                 ),
@@ -1788,7 +1788,7 @@ fn patch_found(ctx: &mut Ctx, found: Vec<(&'static str, PathBuf)>) -> bool {
 }
 
 fn enable_client_patch(ctx: &mut Ctx) -> bool {
-    ctx.log(Level::Step, "Патч клиента Antigravity");
+    ctx.log(Level::Step, "Client patch for Antigravity");
     patch_binary::kill_affected_processes();
 
     let installs = crate::find_all_installs();
@@ -1803,7 +1803,7 @@ fn enable_client_patch(ctx: &mut Ctx) -> bool {
     if targets.is_empty() {
         ctx.log(
             Level::Err,
-            "Установки Antigravity не найдены. Укажите путь вручную (карандаш).",
+            "Antigravity installations were not found. Specify the path manually (pencil).",
         );
         return false;
     }
@@ -1820,7 +1820,7 @@ fn enable_client_patch(ctx: &mut Ctx) -> bool {
             let where_ = crate::utils::mask_path(&inst.display().to_string());
             ctx.log(
                 Level::Step,
-                format!("{where_} принадлежит root — запрашиваю пароль для записи патча"),
+                format!("{where_} is owned by root — requesting a password to write the patch"),
             );
             match crate::elevate::patch_as_root(inst) {
                 Ok(done) => {
@@ -1873,7 +1873,7 @@ fn enable_client_patch(ctx: &mut Ctx) -> bool {
     }
 
     if ok == 0 {
-        ctx.log(Level::Err, "Ни одна установка не пропатчена.");
+        ctx.log(Level::Err, "No installations were patched.");
         return false;
     }
 
@@ -1881,12 +1881,12 @@ fn enable_client_patch(ctx: &mut Ctx) -> bool {
     // while the relay is still an older build.
     crate::remove_legacy_ca_quiet();
 
-    ctx.log(Level::Ok, format!("Пропатчено установок: {}", ok));
+    ctx.log(Level::Ok, format!("Installations patched: {}", ok));
     true
 }
 
 fn disable_client_patch(ctx: &mut Ctx) {
-    ctx.log(Level::Step, "Снятие патча клиента");
+    ctx.log(Level::Step, "Removing the client patch");
 
     // I20: a live watchdog treats an unpatch as an update and puts the patch
     // straight back. Both of them stop first — the standalone task and the one
@@ -1904,7 +1904,7 @@ fn disable_client_patch(ctx: &mut Ctx) {
     let want_relay = ctx.settings.dns;
     background::disable_watchdog();
     if let Err(e) = background::disable() {
-        ctx.log(Level::Warn, format!("Служба DNS не остановлена: {}", e));
+        ctx.log(Level::Warn, format!("DNS service was not stopped: {}", e));
     }
 
     patch_binary::kill_affected_processes();
@@ -1933,7 +1933,7 @@ fn disable_client_patch(ctx: &mut Ctx) {
         let done = if patched_here && crate::elevate::needs_root(inst) {
             ctx.log(
                 Level::Info,
-                format!("{} — установка принадлежит root, запрашиваю пароль", where_),
+                format!("{} — installation owned by root, requesting a password", where_),
             );
             match crate::elevate::unpatch_as_root(inst) {
                 Ok(d) => d,
@@ -1953,15 +1953,15 @@ fn disable_client_patch(ctx: &mut Ctx) {
         }
         let reverted = done.files;
         if let Err(e) = endpoint::remove_ide(inst) {
-            ctx.log(Level::Warn, format!("Оверрайд эндпоинта не снят: {}", e));
+            ctx.log(Level::Warn, format!("Endpoint override was not removed: {}", e));
         }
         ctx.log(
             Level::Ok,
-            format!("{} — возвращено файлов: {}", where_, reverted),
+            format!("{} — files restored: {}", where_, reverted),
         );
     }
     if let Err(e) = endpoint::remove_cli() {
-        ctx.log(Level::Warn, format!("Переменная CLI не снята: {}", e));
+        ctx.log(Level::Warn, format!("CLI variable was not removed: {}", e));
     }
 
     // The proxy variable is only read by a patched binary, so an unpatched
@@ -1974,7 +1974,7 @@ fn disable_client_patch(ctx: &mut Ctx) {
         if let Err(e) = background::ensure_running() {
             ctx.log(
                 Level::Warn,
-                format!("Служба DNS не поднялась обратно: {}", e),
+                format!("DNS service did not restart: {}", e),
             );
         }
     }
@@ -1982,7 +1982,7 @@ fn disable_client_patch(ctx: &mut Ctx) {
 
 fn unpatch_single_install(ctx: &mut Ctx, inst: &Path) {
     let where_ = crate::utils::mask_path(&inst.display().to_string());
-    ctx.log(Level::Step, format!("Снятие патча: {}", where_));
+    ctx.log(Level::Step, format!("Removing patch: {}", where_));
 
     // Keep the watchdog from immediately re-patching this install (I20).
     ctx.settings.patch_declined = true;
@@ -1991,7 +1991,7 @@ fn unpatch_single_install(ctx: &mut Ctx, inst: &Path) {
     let want_relay = ctx.settings.dns;
     background::disable_watchdog();
     if let Err(e) = background::disable() {
-        ctx.log(Level::Warn, format!("Служба DNS не остановлена: {}", e));
+        ctx.log(Level::Warn, format!("DNS service was not stopped: {}", e));
     }
 
     patch_binary::kill_affected_processes();
@@ -2003,7 +2003,7 @@ fn unpatch_single_install(ctx: &mut Ctx, inst: &Path) {
     let done = if patched_here && crate::elevate::needs_root(inst) {
         ctx.log(
             Level::Info,
-            format!("{} — установка принадлежит root, запрашиваю пароль", where_),
+            format!("{} — installation is owned by root; requesting a password", where_),
         );
         match crate::elevate::unpatch_as_root(inst) {
             Ok(d) => d,
@@ -2011,7 +2011,7 @@ fn unpatch_single_install(ctx: &mut Ctx, inst: &Path) {
                 ctx.log(Level::Err, format!("{} — {}", where_, e));
                 if want_relay {
                     if let Err(err) = background::ensure_running() {
-                        ctx.log(Level::Warn, format!("Служба DNS не перезапущена: {}", err));
+                        ctx.log(Level::Warn, format!("DNS service was not restarted: {}", err));
                     }
                 }
                 return;
@@ -2027,18 +2027,18 @@ fn unpatch_single_install(ctx: &mut Ctx, inst: &Path) {
         ctx.log(Level::Warn, format!("{} — {}", where_, w));
     }
     if let Err(e) = endpoint::remove_ide(inst) {
-        ctx.log(Level::Warn, format!("Оверрайд эндпоинта не снят: {}", e));
+        ctx.log(Level::Warn, format!("Endpoint override was not removed: {}", e));
     }
     ctx.log(
         Level::Ok,
-        format!("{} — возвращено файлов: {}", where_, done.files),
+        format!("{} — files restored: {}", where_, done.files),
     );
 
     if want_relay {
         if let Err(e) = background::ensure_running() {
             ctx.log(
                 Level::Warn,
-                format!("Служба DNS не перезапущена: {}", e),
+                format!("DNS service was not restarted: {}", e),
             );
         }
     }
@@ -2049,7 +2049,7 @@ fn unpatch_single_install(ctx: &mut Ctx, inst: &Path) {
 fn set_watchdog(ctx: &mut Ctx, on: bool) {
     if !on {
         background::disable_watchdog();
-        ctx.log(Level::Ok, "Автовосстановление патча отключено.");
+        ctx.log(Level::Ok, "Automatic patch restoration disabled.");
         return;
     }
     // The task launches the copy in %ProgramData%, so it has to be there - but
@@ -2058,27 +2058,27 @@ fn set_watchdog(ctx: &mut Ctx, on: bool) {
     if let Err(e) = background::ensure_installed() {
         ctx.log(
             Level::Warn,
-            format!("Не удалось установить копию для автопатча: {}", e),
+            format!("Could not install a copy for auto-patching: {}", e),
         );
     }
     match background::enable_watchdog() {
-        Ok(()) => ctx.log(Level::Ok, "Автовосстановление патча включено."),
-        Err(e) => ctx.log(Level::Err, format!("Не удалось включить: {}", e)),
+        Ok(()) => ctx.log(Level::Ok, "Automatic patch restoration enabled."),
+        Err(e) => ctx.log(Level::Err, format!("Could not enable: {}", e)),
     }
 }
 
 // --- DNS -------------------------------------------------------------------
 
 fn enable_dns(ctx: &mut Ctx) {
-    ctx.log(Level::Step, "Обход через DNS");
+    ctx.log(Level::Step, "Bypass via DNS");
 
     // I5: the rules name the relay as their first nameserver, so it has to be
     // answering before they are written.
     if let Err(e) = background::ensure_running() {
-        ctx.log(Level::Err, format!("Служба DNS не запустилась: {}", e));
+        ctx.log(Level::Err, format!("DNS service did not start: {}", e));
         return;
     }
-    ctx.log(Level::Ok, "Локальная служба DNS запущена.");
+    ctx.log(Level::Ok, "Local DNS service started.");
 
     match dns::setup_dns_nrpt() {
         Ok(outcome) => {
@@ -2093,17 +2093,17 @@ fn enable_dns(ctx: &mut Ctx) {
                 // tunnel anyway (D13, G26, G29).
                 ctx.log(
                     Level::Warn,
-                    "Обнаружен активный VPN, через который идёт Antigravity — \
-                     правила DNS не создавались. Выключите VPN и включите переключатель заново.",
+                    "An active VPN was detected, carrying traffic for Antigravity — \
+                     DNS rules were not created. Turn off the VPN and enable the switch again.",
                 );
             } else {
-                ctx.log(Level::Ok, "Правила DNS установлены.");
+                ctx.log(Level::Ok, "DNS rules installed.");
             }
             if let Some(note) = dns::outcome_note(&outcome) {
                 ctx.log(Level::Info, strip_ansi(&note));
             }
         }
-        Err(e) => ctx.log(Level::Err, format!("Правила DNS не установлены: {}", e)),
+        Err(e) => ctx.log(Level::Err, format!("DNS rules were not installed: {}", e)),
     }
 
     // Both of these were taken down *by* `disable_dns` rather than by the user,
@@ -2118,7 +2118,7 @@ fn enable_dns(ctx: &mut Ctx) {
 }
 
 fn disable_dns(ctx: &mut Ctx) {
-    ctx.log(Level::Step, "Отключение обхода через DNS");
+    ctx.log(Level::Step, "Disabling bypass via DNS");
 
     // The relay is also the carrier of every route (local proxy, own proxy,
     // group, exits): it stays while any of them is wanted, and only the rules
@@ -2137,11 +2137,11 @@ fn disable_dns(ctx: &mut Ctx) {
     // I45: both steps run regardless of what the first one did.
     dns::remove_dns_nrpt();
     dns::invalidate_cache();
-    ctx.log(Level::Ok, "Правила DNS сняты.");
+    ctx.log(Level::Ok, "DNS rules removed.");
     if keep_relay {
         ctx.log(
             Level::Info,
-            "Служба осталась запущенной: она нужна включённым прокси и выходам.",
+            "The service is still running: enabled proxies and exits need it.",
         );
     } else {
         stop_relay(ctx);
@@ -2204,7 +2204,7 @@ fn restart_stale_holders(ctx: &mut Ctx) {
     if !shells.is_empty() {
         ctx.log(
             Level::Step,
-            "Перезапуск Antigravity: он запомнил адрес выключенного прокси",
+            "Restarting Antigravity: it cached the address of the disabled proxy",
         );
         patch_binary::kill_affected_processes();
         for path in &shells {
@@ -2212,7 +2212,7 @@ fn restart_stale_holders(ctx: &mut Ctx) {
         }
         ctx.log(
             Level::Ok,
-            "Antigravity перезапущен и обращается к Google напрямую.",
+            "Antigravity restarted and is connecting to Google directly.",
         );
     }
     // Only when the extension's backend is actually running: every editor
@@ -2224,7 +2224,7 @@ fn restart_stale_holders(ctx: &mut Ctx) {
         ctx.log(
             Level::Info,
             format!(
-                "Расширение Antigravity помнит адрес выключенного прокси — перезапустите {}.",
+                "The Antigravity extension cached the address of the disabled proxy — restart {}.",
                 others.join(", ")
             ),
         );
@@ -2260,10 +2260,10 @@ fn stop_relay(ctx: &mut Ctx) {
         background::disable_watchdog();
     }
     match background::disable() {
-        Ok(()) => ctx.log(Level::Ok, "Локальная служба DNS остановлена."),
+        Ok(()) => ctx.log(Level::Ok, "Local DNS service stopped."),
         Err(e) => ctx.log(
             Level::Warn,
-            format!("Служба остановлена не полностью: {}", e),
+            format!("Service was only partially stopped: {}", e),
         ),
     }
     if restore_watchdog {
@@ -2282,19 +2282,19 @@ fn routes_want_relay(s: &Settings) -> bool {
 /// The routes (own proxy, group, exits) are chosen by the local proxy, which
 /// lives in the relay, and the client reaches that proxy by its variable or by
 /// the loopback door. With DNS off neither exists, so a route switched on alone
-/// carried nothing - which is exactly how «свой прокси» "did not work" with the
+/// carried nothing - which is exactly how «custom proxy» "did not work" with the
 /// other ways off. Starts the service and points the client at it; the DNS
 /// rules are not touched.
 fn ensure_route_carrier(ctx: &mut Ctx) {
     if cfg!(target_os = "windows") && !is_admin() {
         ctx.log(
             Level::Warn,
-            "Служба обхода не запущена: нужны права администратора. Нажмите «Перезапустить от имени администратора».",
+            "Bypass service is not running: administrator rights required. Click «Restart as administrator».",
         );
         return;
     }
     if let Err(e) = background::ensure_running() {
-        ctx.log(Level::Err, format!("Служба обхода не запустилась: {}", e));
+        ctx.log(Level::Err, format!("Bypass service did not start: {}", e));
         return;
     }
     // Wanted, whatever `enable_local_proxy` manages below: the relay writes the
@@ -2364,7 +2364,7 @@ fn reapply_dns_rules(ctx: &mut Ctx) -> bool {
     if !is_admin() && cfg!(target_os = "windows") {
         ctx.log(
             Level::Warn,
-            "Список DNS сохранён, но правила не переписаны — нужны права администратора.",
+            "DNS list saved, but rules were not rewritten — administrator rights required.",
         );
         return false;
     }
@@ -2372,9 +2372,9 @@ fn reapply_dns_rules(ctx: &mut Ctx) -> bool {
         Ok(_) => {
             dns::invalidate_cache();
             dns::flush_client_cache();
-            ctx.log(Level::Ok, "Правила DNS переписаны под новый список.");
+            ctx.log(Level::Ok, "DNS rules rewritten for the new list.");
         }
-        Err(e) => ctx.log(Level::Warn, format!("Правила DNS не переписаны: {}", e)),
+        Err(e) => ctx.log(Level::Warn, format!("DNS rules were not rewritten: {}", e)),
     }
     true
 }
@@ -2382,16 +2382,16 @@ fn reapply_dns_rules(ctx: &mut Ctx) -> bool {
 // --- local proxy -----------------------------------------------------------
 
 fn enable_local_proxy(ctx: &mut Ctx) {
-    ctx.log(Level::Step, "Локальный прокси");
+    ctx.log(Level::Step, "Local proxy");
     let url = proxy::proxy_url();
 
     // 1. The user-wide pair that builds up to 2.11.0_4 wrote. It goes first:
     //    leaving it puts the whole machine through loopback (D19).
     match endpoint::remove_legacy_proxy_env(&url) {
-        Ok(true) => ctx.log(Level::Ok, "Прежняя общесистемная HTTPS_PROXY снята."),
+        Ok(true) => ctx.log(Level::Ok, "Previous system-wide HTTPS_PROXY removed."),
         Ok(false) => {}
         Err(e) => {
-            ctx.log(Level::Err, format!("Прежняя HTTPS_PROXY не снята: {}", e));
+            ctx.log(Level::Err, format!("Previous HTTPS_PROXY was not removed: {}", e));
             return;
         }
     }
@@ -2404,7 +2404,7 @@ fn enable_local_proxy(ctx: &mut Ctx) {
             Ok(()) => {
                 ctx.log(
                     Level::Warn,
-                    "В системе задан свой прокси — наш не включаем, чтобы не перехватывать чужой.",
+                    "A custom system proxy is configured — leaving ours off to avoid overriding it.",
                 );
                 ctx.settings.local_proxy = false;
             }
@@ -2416,7 +2416,7 @@ fn enable_local_proxy(ctx: &mut Ctx) {
             Err(e) => ctx.log(
                 Level::Err,
                 format!(
-                    "В системе задан свой прокси, но нашу переменную снять не удалось: {}",
+                    "A custom system proxy is configured, but our variable could not be removed: {}",
                     e
                 ),
             ),
@@ -2430,10 +2430,10 @@ fn enable_local_proxy(ctx: &mut Ctx) {
         ctx.log(
             Level::Err,
             if ctx.proxy_var_retryable {
-                "Файл был занят — закройте Antigravity полностью и включите переключатель заново."
+                "The file was busy — close Antigravity completely and enable the switch again."
             } else {
-                "В этой сборке Antigravity нет места для переменной прокси — \
-                 вероятно, вышла новая версия и нужен более новый анлокер."
+                "This Antigravity build has no space for the proxy variable — \
+                 a new version may have been released; a newer unlocker is required."
             },
         );
         return;
@@ -2447,15 +2447,15 @@ fn enable_local_proxy(ctx: &mut Ctx) {
     let Some(port) = proxy::wait_for_our_listener(Duration::from_secs(3)) else {
         ctx.log(
             Level::Err,
-            "Локальный прокси не отвечает — сначала включите «Обход через DNS».",
+            "The local proxy is not responding — first enable «Bypass via DNS».",
         );
         return;
     };
     let url = proxy::url_at(port);
 
     match endpoint::apply_proxy(&url, "") {
-        Ok(_) => ctx.log(Level::Ok, "Локальный прокси включён."),
-        Err(e) => ctx.log(Level::Err, format!("Не удалось включить: {}", e)),
+        Ok(_) => ctx.log(Level::Ok, "Local proxy enabled."),
+        Err(e) => ctx.log(Level::Err, format!("Could not enable: {}", e)),
     }
 }
 
@@ -2464,8 +2464,8 @@ fn disable_local_proxy(ctx: &mut Ctx) {
     // I45 again: `remove_proxy` collects its own failures and joins them, so a
     // half-failed removal still takes off everything it can.
     match endpoint::remove_proxy(&url, "") {
-        Ok(()) => ctx.log(Level::Ok, "Локальный прокси отключён."),
-        Err(e) => ctx.log(Level::Warn, format!("Снято не полностью: {}", e)),
+        Ok(()) => ctx.log(Level::Ok, "Local proxy disabled."),
+        Err(e) => ctx.log(Level::Warn, format!("Only partially removed: {}", e)),
     }
 }
 
@@ -2478,7 +2478,7 @@ fn set_custom_dns(ctx: &mut Ctx, text: &str) {
     let text = text.trim();
     if text.is_empty() {
         ctx.settings.custom_dns.clear();
-        ctx.log(Level::Ok, "Свой DNS убран.");
+        ctx.log(Level::Ok, "Custom DNS removed.");
         return;
     }
     let found = match crate::resolvers::parse_custom_dns(text) {
@@ -2488,7 +2488,7 @@ fn set_custom_dns(ctx: &mut Ctx, text: &str) {
             ctx.log(
                 Level::Err,
                 format!(
-                    "{} Принимаются IPv4-адрес (77.88.8.8), DoH (https://dns.example.com/dns-query)                      и DoT (tls://dns.example.com), через пробел.",
+                    "{} Accepted formats: IPv4 (77.88.8.8), DoH (https://dns.example.com/dns-query),                      and DoT (tls://dns.example.com), separated by spaces.",
                     e
                 ),
             );
@@ -2501,7 +2501,7 @@ fn set_custom_dns(ctx: &mut Ctx, text: &str) {
     ctx.log(
         Level::Ok,
         format!(
-            "Свой DNS сохранён ({}). Он участвует в пуле наравне с остальными: ответ сверяется с эталонным.",
+            "Custom DNS saved ({}). It joins the same pool as the other servers; answers are checked against the reference resolver.",
             ctx.settings.custom_dns
         ),
     );
@@ -2522,13 +2522,13 @@ fn set_group_key(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> 
     settings.group_key = text.trim().to_string();
     settings.group_key_at = crate::gate::now_unix();
     if !settings.save() {
-        return Err("Не удалось сохранить код из группы.".into());
+        return Err("Could not save the group code.".into());
     }
     ctx.settings = settings;
     if ctx.settings.group_proxy_wanted() {
         apply(ctx, Cap::GroupProxy, true);
     }
-    ctx.log(Level::Ok, "Ключ принят.");
+    ctx.log(Level::Ok, "Key accepted.");
     Ok(())
 }
 
@@ -2538,23 +2538,23 @@ fn set_own_proxy(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> 
     settings.own_proxy = text.to_string();
     settings.own_proxy_enabled = enable && !text.is_empty();
     if text.is_empty() {
-        upstream::try_clear().map_err(|error| format!("Не удалось убрать свой прокси: {error}"))?;
+        upstream::try_clear().map_err(|error| format!("Could not remove the custom proxy: {error}"))?;
         ctx.settings = settings;
         if !ctx.settings.save() {
-            return Err("Свой прокси отключён, но не удалось удалить его адрес из настроек.".into());
+            return Err("Custom proxy disabled, but its address could not be removed from Settings.".into());
         }
-        ctx.log(Level::Ok, "Свой прокси убран.");
+        ctx.log(Level::Ok, "Custom proxy removed.");
         release_route_carrier(ctx);
         return Ok(());
     }
 
-    let up = upstream::parse(text).map_err(|error| format!("Адрес не разобран: {error}"))?;
+    let up = upstream::parse(text).map_err(|error| format!("Could not parse the address: {error}"))?;
     if !enable {
         if !settings.save() {
-            return Err("Не удалось сохранить адрес своего прокси.".into());
+            return Err("Could not save the custom proxy address.".into());
         }
         ctx.settings = settings;
-        ctx.log(Level::Ok, "Адрес своего прокси сохранён.");
+        ctx.log(Level::Ok, "Custom proxy address saved.");
         return Ok(());
     }
 
@@ -2563,11 +2563,11 @@ fn set_own_proxy(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> 
     // that does not open is stepped around on the connection that finds out, and
     // one that draws a region 400 is benched by the watch (G81). Refusing to save
     // it made the user keep a proxy they wanted out of the table altogether.
-    upstream::save(&up).map_err(|error| format!("Прокси не сохранён: {error}"))?;
+    upstream::save(&up).map_err(|error| format!("Could not save the proxy: {error}"))?;
     settings.own_proxy_at = crate::gate::now_unix();
     ctx.settings = settings;
     let saved = ctx.settings.save();
-    ctx.log(Level::Ok, format!("Свой прокси включён: {}", up.display()));
+    ctx.log(Level::Ok, format!("Custom proxy enabled: {}", up.display()));
     // Alone it needs the service and the variable; DNS is not part of it.
     ensure_route_carrier(ctx);
 
@@ -2576,14 +2576,14 @@ fn set_own_proxy(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> 
     // Google, and the region is judged by the refusal Google actually gives -
     // Cloudflare's geolocation only guessed at it, and no unsigned Google call
     // can tell (401/403 from any exit, measured).
-    ctx.log(Level::Info, "Проверяю прокси…");
+    ctx.log(Level::Info, "Checking proxy…");
     match upstream::probe(&up) {
-        Ok(()) => ctx.log(Level::Ok, "Прокси отвечает."),
+        Ok(()) => ctx.log(Level::Ok, "Proxy is responding."),
         Err(e) => {
             ctx.log(
                 Level::Warn,
                 format!(
-                    "Прокси не отвечает: {} — сохранён всё равно; пока он не отвечает, запросы пойдут другими маршрутами.",
+                    "Proxy is not responding: {} — saved anyway; requests will use other routes until it responds.",
                     e
                 ),
             );
@@ -2592,7 +2592,7 @@ fn set_own_proxy(ctx: &mut Ctx, text: &str, enable: bool) -> Result<(), String> 
     if saved {
         Ok(())
     } else {
-        Err("Свой прокси включён, но не удалось сохранить адрес в настройках.".into())
+        Err("Custom proxy enabled, but its address could not be saved in Settings.".into())
     }
 }
 
@@ -2629,8 +2629,8 @@ mod tests {
 
     #[test]
     fn terminal_colours_do_not_reach_the_window() {
-        let coloured = "\x1b[33mвнимание\x1b[0m\x1b[92m: правило";
-        assert_eq!(strip_ansi(coloured), "внимание: правило");
+        let coloured = "\x1b[33mwarning\x1b[0m\x1b[92m: rule";
+        assert_eq!(strip_ansi(coloured), "warning: rule");
     }
 
     #[test]
@@ -2644,8 +2644,8 @@ mod tests {
     }
 
     /// G74: the window drew the local-proxy switch from the environment alone,
-    /// so a variable that outlived a failed removal showed «вкл» while the relay
-    /// logged «выключена в настройках» in the same minute. The setting is what
+    /// so a variable that outlived a failed removal showed «on» while the relay
+    /// logged «disabled in settings» in the same minute. The setting is what
     /// the relay obeys, so the setting is what the switch may never contradict.
     #[test]
     fn the_local_proxy_switch_never_reads_on_while_the_setting_is_off() {
@@ -2693,11 +2693,11 @@ mod tests {
         // Half-patched must not draw as off: the user would flip it on and get
         // a no-op on the installs that are already done.
         assert!(State::Partial("x".into()).is_on());
-        assert!(!State::Blocked("нет прав".into()).is_on());
+        assert!(!State::Blocked("no permissions".into()).is_on());
         assert!(!State::Off.is_on());
     }
 
-    /// The bug this pins: «Сверять TLS» and «Ротация» described their *off*
+    /// The bug this pins: «Verify TLS» and «Rotation» described their *off*
     /// state with a note, the note was a `Partial`, and `Partial` reads as on —
     /// so the switch sprang back the moment the worker's snapshot arrived and
     /// neither could be turned off, while the log said they had been.
@@ -2782,7 +2782,7 @@ mod tests {
     fn dns_without_admin_is_blocked_even_when_relay_runs_for_routes() {
         assert_eq!(
             dns_state(false, false, true, None, true, false),
-            State::Blocked("нужны права администратора".into())
+            State::Blocked("administrator rights required".into())
         );
         assert_eq!(dns_state(true, false, true, None, true, false), State::Off);
     }
@@ -2799,7 +2799,7 @@ mod tests {
     }
 
     /// Live: what a switch actually costs, which is the complaint this was built
-    /// to answer («слишком много времени»). Prints, asserts only the shape.
+    /// to answer («too much time»). Prints, asserts only the shape.
     ///
     ///     cargo test what_a_refresh_costs -- --ignored --nocapture
     #[test]

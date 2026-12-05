@@ -112,7 +112,7 @@ pub fn resign(path: &Path) -> Result<(), String> {
             "codesign: {}",
             String::from_utf8_lossy(&o.stderr).trim()
         )),
-        Err(e) => Err(format!("codesign не запустился: {e}")),
+        Err(e) => Err(format!("codesign failed to start: {e}")),
     }
 }
 
@@ -242,11 +242,11 @@ pub fn agent_is_running(label: &str) -> bool {
 pub fn agent_install(label: &str, plist: &str) -> Result<bool, String> {
     let path = agent_plist_path(label);
     if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("не создать {}: {e}", dir.display()))?;
+        fs::create_dir_all(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
     }
     let changed = fs::read_to_string(&path).map_or(true, |old| old != plist);
     if changed {
-        fs::write(&path, plist).map_err(|e| format!("не записать {}: {e}", path.display()))?;
+        fs::write(&path, plist).map_err(|e| format!("could not write {}: {e}", path.display()))?;
     }
     let loaded = agent_is_loaded(label);
     if changed && loaded {
@@ -258,7 +258,7 @@ pub fn agent_install(label: &str, plist: &str) -> Result<bool, String> {
             // Older launchctl, or a session where bootstrap is refused.
             || launchctl(&["load", "-w", &p]).is_some_and(|o| o.status.success());
         if !ok && !agent_is_loaded(label) {
-            return Err(format!("launchd не загрузил {label}"));
+            return Err(format!("launchd did not load {label}"));
         }
     }
     Ok(changed)
@@ -330,7 +330,7 @@ pub fn persist_env(name: &str, value: &str) -> Result<bool, String> {
     let changed = agent_install(ENV_LABEL, &plist)?;
     let live = getenv(name).as_deref() == Some(value);
     if !live && !setenv(name, value) {
-        return Err(format!("launchctl setenv {name} не удался"));
+        return Err(format!("launchctl setenv {name} failed"));
     }
     Ok(changed || !live)
 }

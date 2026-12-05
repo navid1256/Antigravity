@@ -6,7 +6,7 @@
 //!    inside every binary and inside the Win32 version resource. It states the
 //!    author, the origin repository and the licence. Removing or altering CMI
 //!    from a copy is an act that is assessed separately from the copying itself
-//!    (17 U.S.C. §1202 / ст. 1300 ГК РФ), so an infringer who strips it does not
+//!    (17 U.S.C. §1202 / Article 1300 of the Russian Civil Code), so an infringer who strips it does not
 //!    improve their position.
 //!
 //! 2. **Canaries** (`STATIC_CANARY`, `RELEASE_TOKEN`) - short tokens that carry

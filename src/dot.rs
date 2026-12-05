@@ -63,7 +63,7 @@ pub fn query(
     budget: Duration,
 ) -> Result<Vec<u8>, String> {
     let deadline = Instant::now() + budget;
-    let mut last = "нет адресов".to_string();
+    let mut last = "no addresses".to_string();
     for ip in ips {
         let now = Instant::now();
         if now >= deadline {
@@ -89,43 +89,43 @@ fn query_one(
     deadline: Instant,
 ) -> Result<Vec<u8>, String> {
     let left = |d: Instant| d.saturating_duration_since(Instant::now());
-    let request = framed(wire).ok_or("запрос слишком длинный")?;
+    let request = framed(wire).ok_or("query is too long")?;
     if left(deadline).is_zero() {
-        return Err(format!("{}: бюджет истёк до соединения", ip));
+        return Err(format!("{}: timeout budget expired before connecting", ip));
     }
     let mut sock = crate::net::connect(
         SocketAddr::new(ip, port),
         left(deadline),
         crate::net::pin_interface(),
     )
-    .map_err(|_| format!("{}: нет соединения", ip))?;
+    .map_err(|_| format!("{}: no connection", ip))?;
     sock.set_nodelay(true).ok();
 
     let name = ServerName::try_from(host.to_string())
-        .map_err(|_| "неверное имя DoT-сервера".to_string())?;
+        .map_err(|_| "invalid DoT server name".to_string())?;
     let mut conn =
-        ClientConnection::new(tls_config(), name).map_err(|e| format!("TLS не настроен: {}", e))?;
+        ClientConnection::new(tls_config(), name).map_err(|e| format!("TLS setup failed: {}", e))?;
 
     // Driven by hand so the budget covers the whole exchange, not each syscall.
     while conn.is_handshaking() {
         let t = left(deadline);
         if t.is_zero() {
-            return Err(format!("{}: TLS не уложился в бюджет", ip));
+            return Err(format!("{}: TLS exceeded the time budget", ip));
         }
         sock.set_read_timeout(Some(t)).ok();
         sock.set_write_timeout(Some(t)).ok();
         if conn.wants_write() {
             conn.write_tls(&mut sock)
-                .map_err(|_| format!("{}: обрыв при handshake", ip))?;
+                .map_err(|_| format!("{}: handshake interrupted", ip))?;
         }
         if conn.is_handshaking() && conn.wants_read() {
             match conn.read_tls(&mut sock) {
-                Ok(0) => return Err(format!("{}: сервер закрыл handshake", ip)),
+                Ok(0) => return Err(format!("{}: server closed the handshake", ip)),
                 Ok(_) => {
                     conn.process_new_packets()
-                        .map_err(|e| format!("{}: TLS отклонён: {}", ip, e))?;
+                        .map_err(|e| format!("{}: TLS rejected: {}", ip, e))?;
                 }
-                Err(_) => return Err(format!("{}: обрыв при handshake", ip)),
+                Err(_) => return Err(format!("{}: handshake interrupted", ip)),
             }
         }
     }
@@ -133,22 +133,22 @@ fn query_one(
     let mut tls = rustls::Stream::new(&mut conn, &mut sock);
     let t = left(deadline);
     if t.is_zero() {
-        return Err(format!("{}: бюджет истёк", ip));
+        return Err(format!("{}: time budget expired", ip));
     }
     tls.sock.set_read_timeout(Some(t)).ok();
     tls.sock.set_write_timeout(Some(t)).ok();
     tls.write_all(&request)
-        .map_err(|_| format!("{}: запрос не ушёл", ip))?;
+        .map_err(|_| format!("{}: query was not sent", ip))?;
     tls.flush().ok();
 
     let mut len = [0u8; 2];
-    read_exact_by(&mut tls, &mut len, deadline).map_err(|_| format!("{}: нет ответа", ip))?;
+    read_exact_by(&mut tls, &mut len, deadline).map_err(|_| format!("{}: no response", ip))?;
     let n = u16::from_be_bytes(len) as usize;
     if n < 12 || n > MAX_MESSAGE {
-        return Err(format!("{}: ответ неверной длины", ip));
+        return Err(format!("{}: response has an invalid length", ip));
     }
     let mut reply = vec![0u8; n];
-    read_exact_by(&mut tls, &mut reply, deadline).map_err(|_| format!("{}: ответ оборван", ip))?;
+    read_exact_by(&mut tls, &mut reply, deadline).map_err(|_| format!("{}: response was truncated", ip))?;
     // Politely, and best-effort: the answer is already in hand.
     conn.send_close_notify();
     conn.write_tls(&mut sock).ok();

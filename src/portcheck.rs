@@ -330,7 +330,7 @@ fn process_name(pid: u32) -> Option<String> {
     // PID 4 is the kernel: a listener it owns is HTTP.sys, i.e. IIS or a
     // service that registered a URL with it. Its name would say nothing.
     if pid == 4 {
-        return Some("служба Windows HTTP (IIS или похожая)".to_string());
+        return Some("Windows HTTP service (IIS or similar)".to_string());
     }
     if let Some(path) = process_image(pid) {
         return path
@@ -421,8 +421,8 @@ mod tests {
             parse_excluded_ranges(english),
             vec![(5357, 5357), (50000, 50059)]
         );
-        let russian = "\nДиапазоны исключенных портов для протокола tcp\n\n\
-                       Начальный порт    Конечный порт\n--------------    -------------\n\
+        let russian = "\n\u{414}\u{438}\u{430}\u{43f}\u{430}\u{437}\u{43e}\u{43d}\u{44b} \u{438}\u{441}\u{43a}\u{43b}\u{44e}\u{447}\u{435}\u{43d}\u{43d}\u{44b}\u{445} \u{43f}\u{43e}\u{440}\u{442}\u{43e}\u{432} \u{434}\u{43b}\u{44f} \u{43f}\u{440}\u{43e}\u{442}\u{43e}\u{43a}\u{43e}\u{43b}\u{430} tcp\n\n\
+                       \u{41d}\u{430}\u{447}\u{430}\u{43b}\u{44c}\u{43d}\u{44b}\u{439} \u{43f}\u{43e}\u{440}\u{442}    \u{41a}\u{43e}\u{43d}\u{435}\u{447}\u{43d}\u{44b}\u{439} \u{43f}\u{43e}\u{440}\u{442}\n--------------    -------------\n\
                              53100            53199\n";
         assert_eq!(parse_excluded_ranges(russian), vec![(53100, 53199)]);
         assert!(parse_excluded_ranges("").is_empty());
